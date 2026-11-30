@@ -1,0 +1,37 @@
+# Editing
+
+## Screening
+Runs in the collector after collecting, over items of the last three days without a verdict.
+- **Each item is asked about alone**, so the text of one can't influence the verdict on another. (The PRD allowed groups of up to 20. Alone costs well under a dollar a month with Haiku.)
+- A verdict is keep or leave out, a reason of at most 140 characters, topics from the owner's list, a kind (article, release, podcast, post, advisory), and whether it needs action.
+- Verdicts are an append-only log; the latest on an item wins.
+- **Fails open:** without a usable answer an item is asked about once more and then kept as "Not screened". At the spending limit it is kept without asking.
+
+## Article text
+For every kept item, once, after screening.
+- When the feed carries the text (at least 1,500 characters), nothing is fetched. Otherwise the item's page is fetched through safe fetch and its article extracted.
+- A refusal, a page that isn't HTML, a page without a readable article of at least 600 characters, and a page that declares itself not free fall back to the excerpt. The article records which it is. Text is at most 50,000 characters.
+- The picture is the entry's own, or else the page's preview image. JPEG, PNG, WebP and GIF of at least 60 pixels a side and at most 40 megapixels (checked before decoding) are re-encoded as JPEG of at most 800 by 1,200, and stored by content. Pictures are served only from storage.
+
+## Joining
+Pure and without a model, over kept items.
+- Same page: equal links after dropping scheme, `www`, default port, fragment, trailing slash and tracking parameters, and sorting the rest.
+- Same title on the same site within three days, for titles of at least 15 characters.
+- A post attaches to the article it links to. The lead of an entry is an article rather than a post, and the earliest.
+- Links are remembered for 60 days, so a later item knows the earlier one about the same page. Similar but different titles stay apart.
+
+## Editions
+- A collector run builds an edition when a slot has passed (06:00, 12:00, 18:00 in the configured time zone), it has no edition yet, and at least one kept item of the last 14 days is waiting. Its name is the slot in UTC.
+- Waiting entries are joined, then Opus puts each into a running story (in an edition of the last 72 hours) or a new one, and orders the stories. At most 150 entries are shown to it, widest coverage and newest first.
+- **Checked by code:** unknown and repeated items are dropped, an unknown story number means a new story, a running story appears once, running stories are never merged or split, texts are shortened, an empty title is replaced. An entry about the same page as an earlier item goes to that item's story, whatever the model says. Entries the model left out become stories of their own at the end.
+- After two unusable answers, or at the spending limit, the edition is built by rule: coverage by different channels, then newest.
+- The same article (same page and title) from several feeds is one source and counts once. When it comes again later from another feed, it is placed with its story and is no news.
+- Stories that need action come first; otherwise the order stays.
+- An edition holds everything its tiles show, and what was left out since the one before, with reason and category. An item the reader kept comes back into the next edition.
+- **Crash safety:** the whole edition is stored as a draft first. Then stories, the edition (create-only), placed items and links are written, and the draft is marked applied. A run that died is finished by the next one without asking again.
+
+## Summaries
+After an edition, Haiku writes three to five sentences for every story of the last seven days that has none or has gained a source, from the sources' texts (at most 75,000 characters, shared equally). At most five sentences are kept. It records whether only excerpts were available. After a failure the old summary stays, or there is none, and the next run tries again.
+
+## Replay
+`replay <from> <to> <folder>` rebuilds screening, editions and summaries of at most a month from stored items into an empty folder, slot by slot. It prints the expected cost and asks nothing without "yes". Real data is untouched, except that what it costs counts towards the month.

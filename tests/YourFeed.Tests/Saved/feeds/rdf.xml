@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns="http://purl.org/rss/1.0/"
+ xmlns:admin="http://webns.net/mvcb/"
+ xmlns:content="http://purl.org/rss/1.0/modules/content/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+ xmlns:syn="http://purl.org/rss/1.0/modules/syndication/"
+ xmlns:taxo="http://purl.org/rss/1.0/modules/taxonomy/"
+>
+
+<channel rdf:about="https://slashdot.org/">
+<title>Slashdot</title>
+<link>https://slashdot.org/</link>
+<description>News for nerds, stuff that matters</description>
+<dc:language>en-us</dc:language>
+<dc:rights>Copyright Slashdot Media. All Rights Reserved.</dc:rights>
+<dc:date>2026-11-29T18:30:22+00:00</dc:date>
+<dc:publisher>Slashdot Media</dc:publisher>
+<dc:creator>feedback@slashdot.org</dc:creator>
+<dc:subject>Technology</dc:subject>
+<syn:updateBase>1970-01-01T00:00+00:00</syn:updateBase>
+<syn:updateFrequency>1</syn:updateFrequency>
+<syn:updatePeriod>hourly</syn:updatePeriod>
+<items>
+ <rdf:Seq>
+  <rdf:li rdf:resource="https://games.slashdot.org/story/26/11/29/0526245/long-time-slashdot-reader-open-sources-quakec-studio-ide-with-quick-edit-and-play-loop?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://science.slashdot.org/story/26/11/29/0446218/as-ai-solves-more-math-problems-experts-wonder-if-ai-labs-are-sitting-on-cryptography-related-findings?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://news.slashdot.org/story/26/11/29/0418237/six-drones-swarmed-a-us-army-base-in-the-uk-on-november-13?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://it.slashdot.org/story/26/11/28/2321253/more-cyberattacks-but-will-they-force-us-to-better-secure-our-systems?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://news.slashdot.org/story/26/11/29/0313254/trump-backed-world-liberty-crypto-token-fell-around-50-friday-night?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://tech.slashdot.org/story/26/11/28/2121225/ai-enthusiast-replaces-linux-with-a-fast-24kb-assembly-os-that-boots-in-74-milliseconds?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://slashdot.org/story/26/11/28/1917221/x-adds-its-first-parental-controls-for-teen-users?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://tech.slashdot.org/story/26/11/28/073256/artists-are-quitting-facebook-and-instagram-over-fears-ai-will-steal-their-work?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://yro.slashdot.org/story/26/11/28/0629213/google-will-soon-share-android-developers-addresses-publicly?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://games.slashdot.org/story/26/11/28/0445221/gta-vi-console-shortages-performance-showdowns-1b-more-sales-and-some-tech-issues?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://tech.slashdot.org/story/26/11/28/024225/will-ai-bots-ever-catch-on-for-online-shopping?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://hardware.slashdot.org/story/26/11/28/0022257/chinese-data-center-tied-to-alice-huang-found-using-nvidias-powerful-ai-chips?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://news.slashdot.org/story/26/11/27/2025251/mozilla-thanks-users-for-new-features-in-firefox-161-site-specific-vpn-and-keyboard-shortcuts?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://yro.slashdot.org/story/26/11/26/0449255/nvidia-seeded-pirated-books-and-shared-them-with-adobe-authors-allege?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+  <rdf:li rdf:resource="https://entertainment.slashdot.org/story/26/11/26/0437259/james-t-russell-physicist-who-pioneered-cd-and-dvd-technology-dies-at-95?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed" />
+ </rdf:Seq>
+</items>
+<image rdf:resource="https://a.fsdn.com/sd/topics/topicslashdot.gif" />
+<textinput rdf:resource="https://slashdot.org/search.pl" />
+</channel>
+<image rdf:about="https://a.fsdn.com/sd/topics/topicslashdot.gif">
+<title>Slashdot</title>
+<url>https://a.fsdn.com/sd/topics/topicslashdot.gif</url>
+<link>https://slashdot.org/</link>
+</image>
+<item rdf:about="https://games.slashdot.org/story/26/11/29/0526245/long-time-slashdot-reader-open-sources-quakec-studio-ide-with-quick-edit-and-play-loop?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed">
+<title>Long-Time Slashdot Reader Open Sources 'QuakeC Studio' IDE with Quick Edit-and-Play Loop</title>
+<link>https://games.slashdot.org/story/26/11/29/0526245/long-time-slashdot-reader-open-sources-quakec-studio-ide-with-quick-edit-and-play-loop?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed</link>
+<description>In 1996 John Carmack developed QuakeC, a compiled language for programming Quake. 
+
+30 years later Arlo (Slashdot reader #1,223) stopped by with an early Christmas present:
+
+I've been building QuakeC Studio, a free, open-source IDE for QuakeC. It runs on macOS, Windows and Linux. 
+
+
+The main idea is a fast edit-and-play loop. You edit your QC, press Play, and the change shows up in the running game in about a second. You don't need to restart or reload a map. 
+
+What's in it: 
+
+- Its own QuakeC compiler, checked against id's qcc and FTEQCC on the re-release source and on public mods. You don't need an outside toolchain. 
+
+- Go-to-definition, find references, rename and diagnostics, also available as a language server for other editors. 
+
+- A debugger on the built-in engine. 
+
+- A map editor with its own bsp, vis and light compilers, including coloured light, checked against id's tools and ericw-tools. 
+
+- An optional built-in AI agent that can edit, compile and test your mod. It's off unless you configure a model provider. 
+
+You need your own copy of Quake. No game data is included. 
+
+To be upfront: I've built most of this with AI coding agents, and every part is tested against id's original code and tools to make sure it behaves like the real thing. I've tested on macOS. The Windows and Linux builds haven't had much hands-on use yet. It's still rough in places, and I'd really like feedback from people who actually write mods and maps, especially bug reports where it disagrees with the tools you already use. 
+
+
+Download and docs: https://www.quakecstudio.com/ 
+Source: https://github.com/quakecstudio/editor (GPL)
+&lt;p&gt;&lt;div class="share_submission" style="position:relative;"&gt;
+&lt;a class="slashpop" href="http://twitter.com/home?status=Long-Time+Slashdot+Reader+Open+Sources+'QuakeC+Studio'+IDE+with+Quick+Edit-and-Play+Loop%3A+https%3A%2F%2Fgames.slashdot.org%2Fstory%2F26%2F11%2F29%2F0526245%2F%3Futm_source%3Dtwitter%26utm_medium%3Dtwitter"&gt;&lt;img src="https://a.fsdn.com/sd/twitter_icon_large.png"&gt;&lt;/a&gt;
+&lt;a class="slashpop" href="http://www.facebook.com/sharer.php?u=https%3A%2F%2Fgames.slashdot.org%2Fstory%2F26%2F11%2F29%2F0526245%2Flong-time-slashdot-reader-open-sources-quakec-studio-ide-with-quick-edit-and-play-loop%3Futm_source%3Dslashdot%26utm_medium%3Dfacebook"&gt;&lt;img src="https://a.fsdn.com/sd/facebook_icon_large.png"&gt;&lt;/a&gt;
+
+
+
+&lt;/div&gt;&lt;/p&gt;&lt;p&gt;&lt;a href="https://games.slashdot.org/story/26/11/29/0526245/long-time-slashdot-reader-open-sources-quakec-studio-ide-with-quick-edit-and-play-loop?utm_source=rss1.0moreanon&amp;amp;utm_medium=feed"&gt;Read more of this story&lt;/a&gt; at Slashdot.&lt;/p&gt;&lt;iframe src="https://slashdot.org/slashdot-it.pl?op=discuss&amp;amp;id=24163991&amp;amp;smallembed=1" style="height: 300px; width: 100%; border: none;"&gt;&lt;/iframe&gt;</description>
+<dc:creator>EditorDavid</dc:creator>
+<dc:date>2026-11-29T18:15:00+00:00</dc:date>
+<dc:subject>quake</dc:subject>
+<slash:department>achievement-unlocked</slash:department>
+<slash:section>games</slash:section>
+<slash:comments>2</slash:comments>
+<slash:hit_parade>2,2,2,2,0,0,0</slash:hit_parade>
+</item>
+<item rdf:about="https://science.slashdot.org/story/26/11/29/0446218/as-ai-solves-more-math-problems-experts-wonder-if-ai-labs-are-sitting-on-cryptography-related-findings?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed">
+<title>As AI Solves More Math Problems, Experts Wonder if AI Labs are Sitting on Cryptography-Related Findings</title>
+<link>https://science.slashdot.org/story/26/11/29/0446218/as-ai-solves-more-math-problems-experts-wonder-if-ai-labs-are-sitting-on-cryptography-related-findings?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed</link>
+<description>Scott Aaronson is a theoretical computer scientist at the University of Texas at Austin, cited in numerous Slashdot stories over the years. 
+
+
+Wednesday Aaronson posted on his blog:
+
+
+It's now obvious that we'll be getting, not one-off solutions to this or that complexity question, but a whole new continent of mathematical truth, one that we'd previously only glimpsed through fog... All through last night, as OpenAI and Anthropic uploaded more files to their GitHub repositories &amp;mdash; because that's what they're doing now, they don't even bother to issue press releases anymore, they just upload papers &amp;mdash; my guests and I sat at the dinner table with phones out and a laptop, wondering which shoe was going to drop next... I now feel in my bones, for the first time ever, that a proof of P not equal to NP is not far. [Aaronson says later that "with the determination of the matrix multiplication exponent and all the other breakthroughs of the past couple days...I do now think that AI is climbing the mountain that leads to P not equal to NP."] For all I care, despise the AI companies for bulldozing our garden. Or love them for opening a new vista, or anything in between. Just please don't deny what's happening. 
+
+Aaronson said "I also, crucially, don't want the cryptography part of the story to overshadow the intellectual enormity of what's happening." 
+
+But he did reluctantly add in his blog post that "Because people have been hounding me about it: yes, I'm virtually certain, from multiple reliable sources, that the AI labs are now sitting on one or more bombshells" (in the area of cryptosystems). "However, until I either see details or hear directly from someone at a lab, I feel much, much less confident about the specific nature of those bombshells. 
+
+Aaronson was interviewed today for a new article today from The Guardian:
+
+Scott Aaronson, a pre-eminent theoretical computer scientist, told the Guardian there were "well-attested rumours" that powerful artificial intelligence models had broken ground on decades-old maths problems related to how the world encodes secret information... Aaronson's and others' concerns come from a series of mathematical advances that frontier AI companies have announced in the past weeks. Most of these are abstract breakthroughs. But to experts in the field, they indicate that AI is powerful enough to crack problems that most of them thought would be unsolved for the foreseeable future... "The people who thought AI couldn't do any interesting maths are definitely wrong at this stage, and so it's no longer clear where the limit is," said Steven Murdoch, a professor of computer science at University College London. 
+
+
+Speaking to BBC Radio 4's Today programme on Friday, the mathematician Marcus du Sautoy said "we don't know" what the broader ramifications of many of these discoveries were, and what this meant for encryption. But, he added, "no one has been talking about the problem which is at the heart of protecting all our electronic secrets. Why is nobody talking about that problem? Some of us are thinking: maybe they've already solved it, and of course, it would have such massive implications that everyone has just kept it quiet...." [Murdoch], Aaronson and others think there may be sudden advances in what the world understands about cryptography, and these could come soon. 
+
+What these revelations could be is less certain. What Aaronson and others think could have happened is that either AI has come up with a new way to break encryption or, conversely, it has proved that such a shortcut does not exist. This would come from AI models picking apart the maths that underlies encryption, and that up until this point has not been fully understood. If AI has done this, it could find a way to decrypt, and therefore expose, massive amounts of secret data. It could also prove this information is more secure than previously thought... No concrete announcements have come from AI companies regarding revelations about encryption, said Aaronson, but "anyone informed is assuming" that they are there. 
+
+
+Alan Woodward, a professor of computer science at the University of Surrey, said a mathematical breakthrough related to cryptography would not necessarily mean widespread chaos tomorrow. What has changed is the speed at which AI is solving problems that have been shrouded in mystery for decades &amp;mdash; with potentially serious consequences. "What [Aaronson] is basically saying is that people need to be ready for something to suddenly spring out, because there's definitely a sort of a trend...." Woodward said it was unlikely that any discoveries would "undo encryption by the end of the week". Even if such a finding exists, there are hurdles to its widespread deployment. But big banks and governments that rely on encryption "need to be agile", said Woodward. "The ones that are agile and can change quickly will be safe. The ones that are the laggards could get caught out." 
+
+Thanks to long-time Slashdot reader BlackSwan for sharing the article.&lt;p&gt;&lt;div class="share_submission" style="position:relative;"&gt;
+&lt;a class="slashpop" href="http://twitter.com/home?status=As+AI+Solves+More+Math+Problems%2C+Experts+Wonder+if+AI+Labs+are+Sitting+on+Cryptography-Related+Findings%3A+https%3A%2F%2Fscience.slashdot.org%2Fstory%2F26%2F11%2F29%2F0446218%2F%3Futm_source%3Dtwitter%26utm_medium%3Dtwitter"&gt;&lt;img src="https://a.fsdn.com/sd/twitter_icon_large.png"&gt;&lt;/a&gt;
+&lt;a class="slashpop" href="http://www.facebook.com/sharer.php?u=https%3A%2F%2Fscience.slashdot.org%2Fstory%2F26%2F11%2F29%2F0446218%2Fas-ai-solves-more-math-problems-experts-wonder-if-ai-labs-are-sitting-on-cryptography-related-findings%3Futm_source%3Dslashdot%26utm_medium%3Dfacebook"&gt;&lt;img src="https://a.fsdn.com/sd/facebook_icon_large.png"&gt;&lt;/a&gt;
+
+
+
+&lt;/div&gt;&lt;/p&gt;&lt;p&gt;&lt;a href="https://science.slashdot.org/story/26/11/29/0446218/as-ai-solves-more-math-problems-experts-wonder-if-ai-labs-are-sitting-on-cryptography-related-findings?utm_source=rss1.0moreanon&amp;amp;utm_medium=feed"&gt;Read more of this story&lt;/a&gt; at Slashdot.&lt;/p&gt;&lt;iframe src="https://slashdot.org/slashdot-it.pl?op=discuss&amp;amp;id=24163981&amp;amp;smallembed=1" style="height: 300px; width: 100%; border: none;"&gt;&lt;/iframe&gt;</description>
+<dc:creator>EditorDavid</dc:creator>
+<dc:date>2026-11-29T14:30:00+00:00</dc:date>
+<dc:subject>math</dc:subject>
+<slash:department>secrets-code</slash:department>
+<slash:section>science</slash:section>
+<slash:comments>52</slash:comments>
+<slash:hit_parade>52,52,47,43,12,4,2</slash:hit_parade>
+</item>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<textinput rdf:about="https://slashdot.org/search.pl">
+<title>Search Slashdot</title>
+<description>Search Slashdot stories</description>
+<name>query</name>
+<link>https://slashdot.org/search.pl</link>
+</textinput>
+</rdf:RDF>

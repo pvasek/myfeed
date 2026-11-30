@@ -1,0 +1,36 @@
+using YourFeed.Storage;
+
+namespace YourFeed.Core.Reading;
+
+/// <summary>Where the reader is.</summary>
+public sealed record ReaderState
+{
+    /// <summary>The slot of the last edition the reader has finished with.</summary>
+    public DateTimeOffset? Boundary { get; init; }
+
+    /// <summary>Where the boundary was before it was moved by hand. Present while that can be undone.</summary>
+    public BeforeMark? Undo { get; init; }
+
+    /// <summary>The slot of the newest edition shown in the current visit.</summary>
+    public DateTimeOffset? Shown { get; init; }
+
+    public DateTimeOffset LastActivity { get; init; }
+
+    /// <summary>Saved stories and kept items, with the time.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> Saved { get; init; } = new Dictionary<string, DateTimeOffset>();
+    public IReadOnlyDictionary<string, DateTimeOffset> Kept { get; init; } = new Dictionary<string, DateTimeOffset>();
+
+    /// <summary>1 for more like this, -1 for less.</summary>
+    public IReadOnlyDictionary<string, int> Feedback { get; init; } = new Dictionary<string, int>();
+
+    public sealed record BeforeMark(DateTimeOffset? Boundary);
+
+    private static readonly TimeSpan VisitEndsAfter = TimeSpan.FromHours(4);
+
+    /// <summary>A visit that was simply left counts as read once a new one starts.</summary>
+    public ReaderState At(DateTimeOffset now) =>
+        Shown is not null && now - LastActivity > VisitEndsAfter && !(Boundary >= Shown) ? this with { Boundary = Shown, Undo = null } : this;
+}
+
+/// <summary>Something the reader did. The subject is a story or an item.</summary>
+public sealed record ReaderEvent(string Id, DateTimeOffset At, string Kind, string Subject) : ILogRecord;

@@ -1,0 +1,86 @@
+using System.Text.RegularExpressions;
+using YourFeed.Storage;
+
+namespace YourFeed.Core.Sources;
+
+/// <summary>People added by their X handle, what was found for them, and the owner's decisions.</summary>
+public sealed partial class SuggestionDesk(IDocumentStore store, TimeProvider clock)
+{
+    private static readonly string[] NotHandles = ["i", "home", "explore", "search", "settings", "intent", "share", "hashtag", "messages", "notifications"];
+
+    public static bool IsHandle(string text) => Handle().IsMatch(text) && !NotHandles.Contains(text.ToLowerInvariant());
+
+    /// <summary>Adds a person for every handle in a text: plain, with an at sign, or as a link. Returns the new ones.</summary>
+    public async Task<IReadOnlyList<Person>> AddHandlesAsync(string text, CancellationToken ct = default)
+    {
+        var people = Separators().Split(text)
+            .Select(word => ProfileLink().Match(word) is { Success: true } link ? link.Groups[1].Value : word.TrimStart('@'))
+            .Where(IsHandle).Select(h => new Person(Person.IdFor(h), h, h)).DistinctBy(p => p.Id).ToList();
+        IReadOnlyList<Person> added = [];
+        await store.UpdateAsync<PeopleList>(Documents.People, current =>
+        {
+            current ??= PeopleList.Empty;
+            added = [.. people.Where(p => current.People.All(k => k.Id != p.Id))];
+            return added.Count == 0 ? current : new PeopleList([.. current.People, .. added]);
+        }, ct);
+        return added;
+    }
+
+    public async Task<IReadOnlyList<Suggestion>> WaitingAsync(CancellationToken ct = default) =>
+        ((await store.ReadAsync<SuggestionList>(Documents.Suggestions, ct))?.Value ?? SuggestionList.Empty).Suggestions;
+
+    public Task AddAsync(IReadOnlyCollection<Suggestion> found, CancellationToken ct = default) => found.Count == 0 ? Task.CompletedTask :
+        ChangeAsync(s => [.. s.Where(k => found.All(f => f.Id != k.Id)), .. found], ct);
+
+    /// <summary>The channel becomes the person's. An inactive one is kept on file and not read.</summary>
+    public async Task<bool> ConfirmAsync(string id, CancellationToken ct = default)
+    {
+        if ((await WaitingAsync(ct)).FirstOrDefault(s => s.Id == id) is not { } suggestion) return false;
+        if (suggestion.Replaces is { } moved)
+        {
+            await new SourcesDesk(store, clock).ReplaceAddressAsync(moved, suggestion.Address, ct);
+            await ChangeAsync(s => [.. s.Where(k => k.Id != id)], ct);
+            return true;
+        }
+        await AddHandlesAsync(suggestion.Handle, ct);
+        await new SourcesDesk(store, clock).AddAsync(new NewChannel(suggestion.Kind, suggestion.Address, suggestion.Title)
+        {
+            PersonId = Person.IdFor(suggestion.Handle), IsMirror = suggestion.IsMirror,
+            State = suggestion.LastPost is { } last && last < clock.GetUtcNow().AddDays(-30) ? ChannelState.Dormant : ChannelState.Active,
+        }, ct);
+        await ChangeAsync(s => [.. s.Where(k => k.Id != id)], ct);
+        return true;
+    }
+
+    /// <summary>It is someone else, and is never suggested again.</summary>
+    public async Task<bool> RejectAsync(string id, CancellationToken ct = default)
+    {
+        if ((await WaitingAsync(ct)).FirstOrDefault(s => s.Id == id) is not { } suggestion) return false;
+        var match = new Rejections.Match(suggestion.Handle, suggestion.Kind, suggestion.Address);
+        await store.UpdateAsync<Rejections>(Documents.Rejections, r => new Rejections([.. (r ?? Rejections.Empty).Matches.Union([match])]), ct);
+        await ChangeAsync(s => [.. s.Where(k => k.Id != id)], ct);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<string>> QueueAsync(CancellationToken ct = default) =>
+        ((await store.ReadAsync<HandleQueue>(Documents.HandleQueue, ct))?.Value ?? HandleQueue.Empty).Handles;
+
+    public Task EnqueueAsync(IReadOnlyCollection<string> handles, CancellationToken ct = default) =>
+        store.UpdateAsync<HandleQueue>(Documents.HandleQueue, q =>
+            new HandleQueue([.. (q ?? HandleQueue.Empty).Handles.Union(handles, StringComparer.OrdinalIgnoreCase)]), ct);
+
+    public Task DequeueAsync(string handle, CancellationToken ct = default) =>
+        store.UpdateAsync<HandleQueue>(Documents.HandleQueue, q => new HandleQueue([.. (q ?? HandleQueue.Empty).Handles.Where(h => h != handle)]), ct);
+
+    private Task ChangeAsync(Func<IReadOnlyList<Suggestion>, IReadOnlyList<Suggestion>> change, CancellationToken ct) =>
+        store.UpdateAsync<SuggestionList>(Documents.Suggestions, s => new SuggestionList(change((s ?? SuggestionList.Empty).Suggestions)), ct);
+
+    [GeneratedRegex("^[A-Za-z0-9_]{1,15}$")]
+    private static partial Regex Handle();
+
+    [GeneratedRegex(@"[\s,;]+")]
+    private static partial Regex Separators();
+
+    [GeneratedRegex(@"^(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/@?([A-Za-z0-9_]{1,15})(?:[/?#]|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex ProfileLink();
+}

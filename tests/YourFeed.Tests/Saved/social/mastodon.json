@@ -1,0 +1,419 @@
+[
+ {
+  "id": "117625790631441803",
+  "created_at": "2026-11-16T11:05:27.567Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Mastodon/statuses/117625790631441803",
+  "url": "https://mastodon.social/@Mastodon/117625790631441803",
+  "replies_count": 6,
+  "reblogs_count": 70,
+  "favourites_count": 145,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p>Update on <a href=\"https://mastodon.social/tags/Plushtodon\" class=\"mention hashtag\" rel=\"tag\">#<span>Plushtodon</span></a> pre-orders: The plushies are going through German customs on the way to our warehouse, after which they\u2019ll start getting shipped out. Unfortunately we could not meet the early November deadline that we promised due to delays outside our control. You will get an email once your order is dispatched. You can still pre-order if you haven\u2019t yet!</p><p><a href=\"https://shop.joinmastodon.org/products/pre-order-mastodon-plushie-20cm-plushtodon\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">shop.joinmastodon.org/products</span><span class=\"invisible\">/pre-order-mastodon-plushie-20cm-plushtodon</span></a></p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "42",
+   "acct": "Mastodon"
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "plushtodon",
+    "url": "https://mastodon.social/tags/plushtodon"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://shop.joinmastodon.org/products/pre-order-mastodon-plushie-20cm-plushtodon",
+   "title": "PRE-ORDER Mastodon plushie 20cm - Plushtodon",
+   "description": "",
+   "language": null,
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "",
+   "provider_url": "",
+   "html": "",
+   "width": 480,
+   "height": 480,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/209/240/375/original/ff24843e2838e595.jpg",
+   "image_description": "",
+   "embed_url": "",
+   "blurhash": "UYKL2TwQNtEdoMofa|kB.TNXjF$+R*bHjsae",
+   "published_at": null,
+   "authors": []
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117466985005297414",
+  "created_at": "2026-10-19T09:59:05.999Z",
+  "in_reply_to_id": "117466983307949301",
+  "in_reply_to_account_id": "42",
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Mastodon/statuses/117466985005297414",
+  "url": "https://mastodon.social/@Mastodon/117466985005297414",
+  "replies_count": 21,
+  "reblogs_count": 213,
+  "favourites_count": 447,
+  "quotes_count": 1,
+  "edited_at": null,
+  "content": "<p>We didn\u2019t want to require you to have a GitHub profile to report issues or suggest ideas, so starting now you can do it on our new community forum. </p><p>You can also vote for other people\u2019s ideas to keep things manageable. It\u2019s the main place we\u2019ll be looking for feedback!</p><p><a href=\"https://community.joinmastodon.org/\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">community.joinmastodon.org/</span><span class=\"invisible\"></span></a></p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "42",
+   "acct": "Mastodon"
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://community.joinmastodon.org/",
+   "title": "Mastodon Community Forum",
+   "description": "",
+   "language": "en",
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "Mastodon Community Forum",
+   "provider_url": "",
+   "html": "",
+   "width": 0,
+   "height": 0,
+   "image": null,
+   "image_description": "",
+   "embed_url": "",
+   "blurhash": null,
+   "published_at": null,
+   "authors": []
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117466983307949301",
+  "created_at": "2026-10-19T09:58:40.113Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Mastodon/statuses/117466983307949301",
+  "url": "https://mastodon.social/@Mastodon/117466983307949301",
+  "replies_count": 65,
+  "reblogs_count": 436,
+  "favourites_count": 767,
+  "quotes_count": 36,
+  "edited_at": null,
+  "content": "<p><a href=\"https://mastodon.social/tags/Mastodon\" class=\"mention hashtag\" rel=\"tag\">#<span>Mastodon</span></a> is getting a new look in our upcoming 5.0 release.</p><p>We wrote a bit more about our design process and how we approach community input. If you\u2019re on mastodon.social you will see the new design tomorrow, on Tuesday. We rely on your feedback!</p><p><a href=\"https://blog.joinmastodon.org/2026/10/5.0-a-closer-look/\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">blog.joinmastodon.org/2026/10/</span><span class=\"invisible\">5.0-a-closer-look/</span></a></p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "42",
+   "acct": "Mastodon"
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "mastodon",
+    "url": "https://mastodon.social/tags/mastodon"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://blog.joinmastodon.org/2026/10/5.0-a-closer-look/",
+   "title": "5.0: A closer look",
+   "description": "October is here, and it's almost time for Mastodon's 5.0 release! We announced our plans for big changes back in August. In this companion article, we're hoping to shed light on some of the decisions behind this major UI overhaul.",
+   "language": "en",
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "Mastodon Blog",
+   "provider_url": "",
+   "html": "",
+   "width": 578,
+   "height": 399,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/211/377/178/original/de72c4ad0b6bb475.jpg",
+   "image_description": "",
+   "embed_url": "",
+   "blurhash": "UDQS}Dxw4p%N?wE2t6NL4nayRja~x^WYxuRi",
+   "published_at": null,
+   "authors": [
+    {
+     "name": "",
+     "url": "",
+     "account": {
+      "id": "114331875100396218",
+      "username": "imanijoy",
+      "acct": "imanijoy",
+      "display_name": "Imani",
+      "locked": false,
+      "bot": false,
+      "discoverable": true,
+      "indexable": true,
+      "group": false,
+      "created_at": "2025-04-13T00:00:00.000Z",
+      "note": "<p>Design @ Mastodon, slow traveler, and amateur ceramicist. </p><p>Please direct Mastodon UI questions and feedback to the forum (<a href=\"https://community.joinmastodon.org/\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">community.joinmastodon.org/</span><span class=\"invisible\"></span></a>) instead of @-mentioning me \ud83d\ude4f</p>",
+      "url": "https://mastodon.social/@imanijoy",
+      "uri": "https://mastodon.social/users/imanijoy",
+      "avatar": "https://files.mastodon.social/accounts/avatars/114/331/875/100/396/218/original/bbd0bef339b6c8dd.png",
+      "avatar_static": "https://files.mastodon.social/accounts/avatars/114/331/875/100/396/218/original/bbd0bef339b6c8dd.png",
+      "avatar_description": "",
+      "header": "https://files.mastodon.social/accounts/headers/114/331/875/100/396/218/original/d5b13336984011d1.png",
+      "header_static": "https://files.mastodon.social/accounts/headers/114/331/875/100/396/218/original/d5b13336984011d1.png",
+      "header_description": "",
+      "followers_count": 1412,
+      "following_count": 93,
+      "statuses_count": 234,
+      "last_status_at": "2026-11-27",
+      "hide_collections": false,
+      "show_media": false,
+      "show_media_replies": false,
+      "show_featured": false,
+      "noindex": false,
+      "feature_approval": {
+       "automatic": [
+        "public"
+       ],
+       "manual": [],
+       "current_user": "denied"
+      },
+      "emojis": [],
+      "roles": [],
+      "fields": [
+       {
+        "name": "Team",
+        "value": "<a href=\"https://joinmastodon.org/about\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">joinmastodon.org/about</span><span class=\"invisible\"></span></a>",
+        "verified_at": "2026-02-16T12:37:35.682+00:00"
+       },
+       {
+        "name": "Pronouns",
+        "value": "She/They",
+        "verified_at": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117411420916699261",
+  "created_at": "2026-10-09T14:28:25.298Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Mastodon/statuses/117411420916699261",
+  "url": "https://mastodon.social/@Mastodon/117411420916699261",
+  "replies_count": 16,
+  "reblogs_count": 125,
+  "favourites_count": 192,
+  "quotes_count": 8,
+  "edited_at": null,
+  "content": "<p>New <a href=\"https://mastodon.social/tags/Plushtodon\" class=\"mention hashtag\" rel=\"tag\">#<span>Plushtodon</span></a> colours now available for pre-orders on our shop! This is a way to support our work and get a squishy friend at the same time.</p><p><a href=\"https://blog.joinmastodon.org/2026/10/plushtodon-pre-orders-now-open/\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">blog.joinmastodon.org/2026/10/</span><span class=\"invisible\">plushtodon-pre-orders-now-open/</span></a></p><p><a href=\"https://mastodon.social/tags/Merchtodon\" class=\"mention hashtag\" rel=\"tag\">#<span>Merchtodon</span></a></p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "42",
+   "acct": "Mastodon"
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "plushtodon",
+    "url": "https://mastodon.social/tags/plushtodon"
+   },
+   {
+    "name": "merchtodon",
+    "url": "https://mastodon.social/tags/merchtodon"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://blog.joinmastodon.org/2026/10/plushtodon-pre-orders-now-open/",
+   "title": "Plushtodon pre-orders now open",
+   "description": "They're small, they're soft, they're squishy, and they are your friend! If you missed out on our stuffed toys before, now is your chance to pre-order our latest series in Matcha Baku and Hitori Pink.",
+   "language": "en",
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "Mastodon Blog",
+   "provider_url": "",
+   "html": "",
+   "width": 480,
+   "height": 480,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/210/210/286/original/30d703e6eed07ce8.jpg",
+   "image_description": "",
+   "embed_url": "",
+   "blurhash": "UYKL2TwQNtI-oMofa|kB.TNXjF$,R*fkjsae",
+   "published_at": null,
+   "authors": [
+    {
+     "name": "",
+     "url": "",
+     "account": {
+      "id": "1",
+      "username": "Gargron",
+      "acct": "Gargron",
+      "display_name": "Eugen Rochko",
+      "locked": false,
+      "bot": false,
+      "discoverable": true,
+      "indexable": true,
+      "group": false,
+      "created_at": "2016-03-16T00:00:00.000Z",
+      "note": "<p>Executive Strategy &amp; Product Advisor of <span class=\"h-card\" translate=\"no\"><a href=\"https://mastodon.social/@Mastodon\" class=\"u-url mention\">@<span>Mastodon</span></a></span>. Film photography, prog metal, Dota 2. Likes all things analog. Luddite.</p>",
+      "url": "https://mastodon.social/@Gargron",
+      "uri": "https://mastodon.social/users/Gargron",
+      "avatar": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+      "avatar_static": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+      "avatar_description": "A white man with medium-length black hair, a short beard and a mustache, wearing dark-framed glasses and a white t-shirt, holding a Pentax 6x7 camera.",
+      "header": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+      "header_static": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+      "header_description": "",
+      "followers_count": 381615,
+      "following_count": 768,
+      "statuses_count": 82992,
+      "last_status_at": "2026-11-29",
+      "hide_collections": false,
+      "show_media": true,
+      "show_media_replies": false,
+      "show_featured": true,
+      "noindex": true,
+      "feature_approval": {
+       "automatic": [
+        "public"
+       ],
+       "manual": [],
+       "current_user": "denied"
+      },
+      "emojis": [],
+      "roles": [],
+      "fields": [
+       {
+        "name": "GitHub",
+        "value": "<a href=\"https://github.com/Gargron\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">github.com/Gargron</span><span class=\"invisible\"></span></a>",
+        "verified_at": "2023-02-07T23:24:40.347+00:00"
+       },
+       {
+        "name": "Portfolio",
+        "value": "<a href=\"https://eugenrochko.com\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">eugenrochko.com</span><span class=\"invisible\"></span></a>",
+        "verified_at": "2024-07-06T01:06:10.801+00:00"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117156549508722805",
+  "created_at": "2026-08-25T14:11:16.256Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Mastodon/statuses/117156549508722805",
+  "url": "https://mastodon.social/@Mastodon/117156549508722805",
+  "replies_count": 17,
+  "reblogs_count": 95,
+  "favourites_count": 470,
+  "quotes_count": 2,
+  "edited_at": null,
+  "content": "<p>Hannah Aubry is leaving Mastodon after her time with us as community director and board member. We\u2019re very grateful for her contributions, ideas, and commitment to Mastodon and the fediverse. Thank you, Hannah! We wish you all the very best for what comes next.</p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "42",
+   "acct": "Mastodon"
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": null,
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ }
+]

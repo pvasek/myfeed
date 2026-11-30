@@ -1,0 +1,274 @@
+using YourFeed.Core.Asking;
+using YourFeed.Core.Collecting;
+using YourFeed.Core.Reading;
+using YourFeed.Core.Sources;
+using YourFeed.Core.Tuning;
+using YourFeed.Storage;
+
+namespace YourFeed.Core.Editing;
+
+/// <summary>Builds an edition when a slot has passed and something is waiting.</summary>
+public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeProvider clock, LocalTime local)
+{
+    public static readonly IReadOnlyList<TimeOnly> Slots = [new(6, 0), new(12, 0), new(18, 0)];
+    private static readonly TimeSpan Running = TimeSpan.FromHours(72);
+    private static readonly TimeSpan Remember = TimeSpan.FromDays(60);
+    private const int DaysBack = 14;
+    private const int ShownAtMost = 150;
+
+    public async Task RunAsync(CancellationToken ct = default)
+    {
+        var mentions = await DigestMentions.LoadAsync(store, clock.GetUtcNow(), ct);
+        await BuildAsync(mentions, ct);
+        await CountMentionsAsync(mentions, ct);
+    }
+
+    /// <summary>A digest often comes after the story it points to, so the front page learns of it separately.</summary>
+    private async Task CountMentionsAsync(DigestMentions mentions, CancellationToken ct)
+    {
+        var links = (await store.ReadAsync<LinkIndex>(Documents.Links, ct))?.Value ?? LinkIndex.Empty;
+        var placed = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value ?? PlacedItems.Empty;
+        var stories = new Dictionary<string, int>();
+        foreach (var (link, count) in mentions.All)
+            if (links.Links.TryGetValue(link, out var known) && placed.Items.GetValueOrDefault(known.ItemId)?.StoryId is { } story)
+                stories[story] = Math.Max(stories.GetValueOrDefault(story), count);
+        if (stories.Count == 0 && await store.ReadAsync<StoryMentions>(Documents.Mentions, ct) is null) return;
+        await store.UpdateAsync<StoryMentions>(Documents.Mentions, _ => new StoryMentions(stories), ct);
+    }
+
+    private async Task BuildAsync(DigestMentions mentions, CancellationToken ct)
+    {
+        // A run that died while writing is finished first.
+        if ((await store.ReadAsync<EditionDraft>(Documents.Draft, ct))?.Value is { Applied: false } unfinished) await ApplyAsync(unfinished, ct);
+
+        var now = clock.GetUtcNow();
+        var slot = LatestSlot(now);
+        var name = Documents.Edition(slot);
+        if ((await store.ListAsync(name, ct)).Count > 0) return;
+
+        var placed = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value ?? PlacedItems.Empty;
+        var links = (await store.ReadAsync<LinkIndex>(Documents.Links, ct))?.Value ?? LinkIndex.Empty;
+        var channels = await ChannelDirectory.LoadAsync(store, ct);
+
+        var wanted = ((await store.ReadAsync<ReaderState>(Documents.ReaderState, ct))?.Value ?? new ReaderState()).Kept;
+
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var verdicts = (await new VerdictLog(store).ReadAsync(today.AddDays(-DaysBack), today, ct)).ToDictionary(v => v.Id);
+        var waiting = (await new ItemLog(store).ReadAsync(today.AddDays(-DaysBack), today, ct))
+            .Where(i => verdicts.ContainsKey(i.Id) && IsWaiting(i.Id)).ToList();
+        // What the reader kept comes back even though it was left out before.
+        bool IsWaiting(string id) => !placed.Items.TryGetValue(id, out var place) || (place.StoryId is null && wanted.ContainsKey(id));
+        bool IsKept(string id) => verdicts[id].Keep || wanted.ContainsKey(id);
+        var weights = await Weights.LoadAsync(store, channels, ct);
+        bool IsMuted(Item i) => !wanted.ContainsKey(i.Id) && weights.Of(i.ChannelId, verdicts[i.Id]) == Weight.Mute;
+        var kept = waiting.Where(i => IsKept(i.Id) && !IsMuted(i)).ToList();
+        if (kept.Count == 0) return;
+
+        var (joined, index) = Joining.Join(kept, links, channels.PersonOf);
+        var candidates = new List<Candidate>();
+        var repeats = new Dictionary<string, PlacedItems.Place>();
+        foreach (var j in joined)
+        {
+            var outlets = j.All.Select(i => channels.NameOf(i.ChannelId)).Distinct().ToList();
+            var earlier = j.EarlierItem is not null ? placed.Items.GetValueOrDefault(j.EarlierItem)?.StoryId : null;
+            var story = earlier is null ? null : (await store.ReadAsync<Story>(Documents.Story(earlier), ct))?.Value;
+            // The same article from another feed is no news.
+            if (story is not null && j.All.All(i => story.Sources.Any(s => KeyOf(s) == KeyOf(i))))
+            {
+                foreach (var item in j.All) repeats[item.Id] = new PlacedItems.Place(story.Id, now);
+                continue;
+            }
+            candidates.Add(new Candidate(j, [.. j.All.Select(i => verdicts[i.Id])], outlets)
+            {
+                Coverage = j.All.DistinctBy(KeyOf).Select(i => channels.PersonOf(i.ChannelId)).Distinct().Count(), Digests = mentions.Of(j.All),
+                IsBoosted = j.All.Any(i => weights.Of(i.ChannelId, verdicts[i.Id]) == Weight.Boost),
+                BelongsTo = story,
+            });
+        }
+
+        if (candidates.Count == 0)
+        {
+            await store.UpdateAsync<PlacedItems>(Documents.Placed, p => new PlacedItems((p ?? PlacedItems.Empty).Items.Concat(repeats).DistinctBy(x => x.Key).ToDictionary()), ct);
+            return;
+        }
+
+        var preferences = (await store.ReadAsync<Preferences>(Documents.Preferences, ct))?.Value ?? new Preferences();
+        var groups = await GroupAsync(candidates, await RunningAsync(now, ct), ct);
+        bool IsExempt(Item i) => verdicts[i.Id].NeedsAction || wanted.ContainsKey(i.Id);
+        var over = new List<LeftOutItem>();
+        groups = LimitPeople(groups, preferences.PerPerson, await TodayByPersonAsync(placed, channels, now, ct), channels, IsExempt, over);
+        groups = LimitTiles(groups, preferences.Ceiling, channels, IsExempt, over);
+        var stories = new List<Story>();
+        foreach (var group in groups) stories.Add(await StoryOfAsync(group, channels, now, ct));
+
+        var edition = new Edition(slot, now, [.. groups.Zip(stories, TileOf)],
+            [.. waiting.Where(i => !IsKept(i.Id)).Select(i => LeftOut(i, verdicts[i.Id].Reason, verdicts[i.Id].Category)),
+             .. waiting.Where(i => IsKept(i.Id) && IsMuted(i)).Select(i => LeftOut(i, "Muted", "muted")), .. over]);
+        LeftOutItem LeftOut(Item i, string reason, string category) => new(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), reason, category);
+
+        var places = placed.Items.Where(p => p.Value.At > now - Remember).ToDictionary();
+        foreach (var (item, place) in repeats) places[item] = place;
+        foreach (var (group, story) in groups.Zip(stories))
+            foreach (var item in group.Candidates.SelectMany(c => c.Joined.All)) places[item.Id] = new PlacedItems.Place(story.Id, now);
+        foreach (var item in edition.LeftOut) places[item.ItemId] = new PlacedItems.Place(null, now);
+
+        // Kept whole before anything else is written, so that a crash never leads to asking again.
+        var draft = new EditionDraft(name, edition, stories, new PlacedItems(places), index, false);
+        await store.UpdateAsync<EditionDraft>(Documents.Draft, _ => draft, ct);
+        await ApplyAsync(draft, ct);
+    }
+
+    /// <summary>How many items of each person the reader has been given today.</summary>
+    private async Task<Dictionary<string, int>> TodayByPersonAsync(PlacedItems placed, ChannelDirectory channels, DateTimeOffset now, CancellationToken ct)
+    {
+        var today = placed.Items.Where(p => p.Value.StoryId is not null && local.DayOf(p.Value.At) == local.DayOf(now)).Select(p => p.Key).ToHashSet();
+        if (today.Count == 0) return [];
+        var day = DateOnly.FromDateTime(now.UtcDateTime);
+        return (await new ItemLog(store).ReadAsync(day.AddDays(-DaysBack), day, ct)).Where(i => today.Contains(i.Id))
+            .GroupBy(i => channels.PersonOf(i.ChannelId)).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    /// <summary>Keeps a person's highest-ranked items. A story that others carry too stays, without the item that is too many.</summary>
+    private static IReadOnlyList<Group> LimitPeople(
+        IReadOnlyList<Group> groups, int limit, Dictionary<string, int> counts, ChannelDirectory channels, Func<Item, bool> isExempt, List<LeftOutItem> over)
+    {
+        var result = new List<Group>();
+        foreach (var group in groups)
+        {
+            var candidates = new List<Candidate>();
+            foreach (var candidate in group.Candidates)
+            {
+                var stay = new List<Item>();
+                foreach (var item in candidate.Joined.All)
+                {
+                    var person = channels.PersonOf(item.ChannelId);
+                    if (person != item.ChannelId && !isExempt(item) && counts.GetValueOrDefault(person) >= limit)
+                    {
+                        over.Add(new LeftOutItem(item.Id, item.Title, item.Link, channels.NameOf(item.ChannelId), "Over the limit for " + channels.PersonNameOf(item.ChannelId), "limit"));
+                        continue;
+                    }
+                    counts[person] = counts.GetValueOrDefault(person) + 1;
+                    stay.Add(item);
+                }
+                if (stay.Count > 0) candidates.Add(candidate with { Joined = candidate.Joined with { Lead = stay[0], Others = [.. stay.Skip(1)] } });
+            }
+            if (candidates.Count > 0) result.Add(group with { Candidates = candidates });
+        }
+        return result;
+    }
+
+    /// <summary>Keeps the highest-ranked new stories. What needs action, was kept by hand or continues a story always stays.</summary>
+    private static IReadOnlyList<Group> LimitTiles(
+        IReadOnlyList<Group> groups, int ceiling, ChannelDirectory channels, Func<Item, bool> isExempt, List<LeftOutItem> over)
+    {
+        bool Stays(Group g) => g.Existing is not null || g.Candidates.SelectMany(c => c.Joined.All).Any(isExempt);
+        var room = ceiling - groups.Count(Stays);
+        var result = new List<Group>();
+        foreach (var group in groups)
+        {
+            if (Stays(group) || room-- > 0) result.Add(group);
+            else
+                over.AddRange(group.Candidates.SelectMany(c => c.Joined.All).Select(i =>
+                    new LeftOutItem(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), "Beyond the length you chose for the page", "limit")));
+        }
+        return result;
+    }
+
+    /// <summary>Every candidate ends up in exactly one group, whatever Claude answers.</summary>
+    private async Task<IReadOnlyList<Group>> GroupAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<Story> running, CancellationToken ct)
+    {
+        var byRule = candidates
+            .OrderByDescending(c => c.Coverage + c.Digests)
+            .ThenByDescending(c => c.IsBoosted).ThenByDescending(c => c.Joined.Lead.Published).ToList();
+        var groups = await AskAsync([.. byRule.Take(ShownAtMost)], running, ct);
+
+        // What certainly belongs to a story goes there.
+        groups = [.. groups
+            .Select(g => g with { Candidates = [.. g.Candidates.Where(c => c.BelongsTo is null || c.BelongsTo.Id == g.Existing?.Id)] })
+            .Where(g => g.Candidates.Count > 0)];
+        var missing = byRule.Except(groups.SelectMany(g => g.Candidates)).ToList();
+        foreach (var candidate in missing.Where(c => c.BelongsTo is not null))
+        {
+            var story = candidate.BelongsTo!;
+            var same = groups.FindIndex(g => g.Existing?.Id == story.Id);
+            if (same >= 0) groups[same] = groups[same] with { Candidates = [.. groups[same].Candidates, candidate] };
+            else groups.Add(new Group(story, [candidate], story.Title, story.Subtitle, story.Topic, story.Developing, story.Reason));
+        }
+
+        groups.AddRange(missing.Where(c => c.BelongsTo is null).Select(c =>
+            new Group(null, [c], c.Joined.Lead.Title, PlainText.Shorten(c.Joined.Lead.Excerpt, 160), "", false, "")));
+        return [.. groups.OrderByDescending(g => g.Candidates.Any(c => c.NeedsAction))]; // keeps the order otherwise
+    }
+
+    private async Task<List<Group>> AskAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<Story> running, CancellationToken ct)
+    {
+        var learned = (await new LearnedDesk(store).SentencesAsync(ct)).Select(s => s.Text).ToList();
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return [.. await new Grouping(claude).AskAsync(candidates, running, learned, ct)]; }
+            catch (ClaudeFailedException e) when (attempt == 1 && e is not ClaudeLimitException) { }
+            catch (ClaudeFailedException) { return []; }
+        }
+    }
+
+    private async Task<IReadOnlyList<Story>> RunningAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var ids = new List<string>();
+        foreach (var name in await store.ListAsync(Documents.EditionsFolder, ct))
+        {
+            if (Documents.EditionSlot(name) < now - Running) continue;
+            ids.AddRange((await store.ReadAsync<Edition>(name, ct))!.Value.Tiles.Select(t => t.StoryId));
+        }
+        var stories = new List<Story>();
+        foreach (var id in ids.Distinct())
+            if (await store.ReadAsync<Story>(Documents.Story(id), ct) is { } story) stories.Add(story.Value);
+        return stories;
+    }
+
+    private async Task<Story> StoryOfAsync(Group group, ChannelDirectory channels, DateTimeOffset now, CancellationToken ct)
+    {
+        var known = group.Existing?.Sources ?? [];
+        var items = group.Candidates.SelectMany(c => c.Joined.All).DistinctBy(KeyOf)
+            .Where(i => known.All(s => s.ItemId != i.Id && KeyOf(s) != KeyOf(i)));
+        var added = items.Select(i => new StorySource(
+            i.Id, i.ChannelId, channels.NameOf(i.ChannelId), i.Title, i.IsPost ? i.PostLink ?? i.Link : i.Link, i.Excerpt, i.Published, now, i.IsPost)).ToList();
+
+        var image = group.Existing?.Image;
+        foreach (var source in added) image ??= (await store.ReadAsync<Article>(Documents.Article(source.ItemId), ct))?.Value.Image;
+
+        return new Story(group.Existing?.Id ?? Hash.Of("story", group.Candidates[0].Joined.Lead.Id),
+            group.Title, group.Subtitle, group.Topic, group.Developing, [.. known, .. added])
+        {
+            NeedsAction = group.Existing?.NeedsAction == true || group.Candidates.Any(c => c.NeedsAction),
+            Image = image, Summary = group.Existing?.Summary, Reason = group.Reason, FirstSeen = group.Existing?.FirstSeen ?? now, Updated = now,
+        };
+    }
+
+    private static string KeyOf(Item i) => Joining.ArticleKey(i.Id, i.Title, i.Link, i.IsPost);
+
+    private static string KeyOf(StorySource s) => Joining.ArticleKey(s.ItemId, s.Title, s.Link, s.IsPost);
+
+    private static Tile TileOf(Group group, Story story) => new(story.Id, story.Title, story.Subtitle, story.Topic, story.Sources.Count, story.Developing, story.NeedsAction)
+    {
+        Items = [.. group.Candidates.SelectMany(c => c.Joined.All).Select(i => i.Id)],
+        Outlets = [.. story.Sources.Select(s => s.Outlet).Distinct()],
+        Image = story.Image, Reason = story.Reason, Updated = group.Existing is not null,
+        Link = story.Sources.Count == 1 ? story.Sources[0].Link : null,
+        Newest = story.Sources.Max(s => s.Published),
+    };
+
+    private async Task ApplyAsync(EditionDraft draft, CancellationToken ct)
+    {
+        foreach (var story in draft.Stories) await store.UpdateAsync<Story>(Documents.Story(story.Id), _ => story, ct);
+        await store.TryCreateAsync(draft.Name, draft.Edition, ct);
+        await store.UpdateAsync<PlacedItems>(Documents.Placed, _ => draft.Placed, ct);
+        await store.UpdateAsync<LinkIndex>(Documents.Links, _ => draft.Links, ct);
+        await store.UpdateAsync<EditionDraft>(Documents.Draft, _ => draft with { Applied = true }, ct);
+    }
+
+    private DateTimeOffset LatestSlot(DateTimeOffset now)
+    {
+        var today = local.DayOf(now);
+        return new[] { today.AddDays(-1), today }.SelectMany(day => Slots.Select(slot => local.At(day, slot))).Where(s => s <= now).Max();
+    }
+}

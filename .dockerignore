@@ -1,0 +1,9 @@
+**/bin
+**/obj
+**/node_modules
+.git
+data
+seed
+agents
+tests
+src/YourFeed.Web/wwwroot

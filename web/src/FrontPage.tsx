@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { send, useApi, useChange } from './api';
+import { LeftOut } from './LeftOut';
+import { Link } from './router';
+import { lastOpened, Tile } from './Tile';
+import type { FrontData, Spending } from './types';
+
+export function FrontPage({ front, error: loadError, reload }: { front?: FrontData; error?: string; reload: () => Promise<void> }) {
+  const spending = useApi<Spending>('/api/spending');
+  const { error, change } = useChange();
+  const [last] = useState(lastOpened);
+  const newest = front?.newest ?? null;
+  useEffect(() => {
+    // Only a convenience for the next visit, so nothing is said when it fails.
+    if (newest) send('POST', '/api/visit', { newest }).catch(() => {});
+  }, [newest]);
+
+  const markRead = () => change(async () => { await send('POST', '/api/read', { newest }); await reload(); });
+  const undo = () => change(async () => { await send('POST', '/api/read/undo'); await reload(); });
+
+  const [lead, ...rest] = front?.tiles ?? [];
+  const side = rest.slice(0, 2);
+  const under = rest.slice(2, 4);
+  return (
+    <main className="front">
+      {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
+      {error && <p role="alert" className="notice warn">{error}</p>}
+      {spending.data?.limitReached && (
+        <p className="notice warn">This month’s spending limit for Claude has been reached. New items are shown unscreened.</p>
+      )}
+      {front && front.newest === null && <p className="notice">There is no edition yet. The first one is built after the next collection.</p>}
+      {front && front.newest !== null && front.tiles.length === 0 && (
+        <div className="done">
+          <span>Nothing new since your last visit.</span>
+          {front.canUndo && <button type="button" className="btn" onClick={undo}>Undo</button>}
+        </div>
+      )}
+      {lead && (
+        <>
+          <section aria-label="Top stories" className="topstories">
+            <Tile tile={lead} size="lead" isLast={last === lead.storyId} />
+            {side.length > 0 && <div className="sides">{side.map((t) => <Tile key={t.storyId} tile={t} size="side" isLast={last === t.storyId} />)}</div>}
+            {under.length > 0 && <div className="under" data-testid="under-lead">{under.map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}</div>}
+          </section>
+          <section aria-label="More stories" className="grid">
+            {rest.slice(4).map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}
+            <LeftOut items={front!.leftOut} />
+          </section>
+          <div className="done">
+            <span>That’s everything since your last visit. Mark it read, and the next one starts from here.</span>
+            <button type="button" className="btn primary" onClick={markRead}>Mark read</button>
+          </div>
+        </>
+      )}
+      <footer className="meta">
+        <Link href="/items">Everything collected</Link>
+        <a href="/.auth/logout">Sign out</a>
+      </footer>
+    </main>
+  );
+}

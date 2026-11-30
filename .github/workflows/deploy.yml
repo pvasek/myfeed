@@ -1,0 +1,42 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: deploy
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: docker build -t "$IMAGE" . && docker push "$IMAGE"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          BUDGET_EMAIL: ${{ secrets.BUDGET_EMAIL }}
+        run: |
+          az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -f infra/main.bicep -o none \
+            -p image="$IMAGE" registryUser="${{ github.repository_owner }}" registryToken="$REGISTRY_TOKEN" \
+               googleClientId="${{ vars.GOOGLE_CLIENT_ID }}" googleClientSecret="$GOOGLE_CLIENT_SECRET" \
+               claudeApiKey="$CLAUDE_API_KEY" allowedEmails="$ALLOWED_EMAILS" \
+               budgetEmail="$BUDGET_EMAIL" budgetStart="${{ vars.BUDGET_START }}"

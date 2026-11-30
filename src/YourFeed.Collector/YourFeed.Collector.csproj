@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\YourFeed.Core\YourFeed.Core.csproj" />
+    <ProjectReference Include="..\YourFeed.Channels\YourFeed.Channels.csproj" />
+    <ProjectReference Include="..\YourFeed.Storage\YourFeed.Storage.csproj" />
+    <ProjectReference Include="..\YourFeed.Claude\YourFeed.Claude.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.*" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.*" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <UserSecretsId>yourfeed</UserSecretsId>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
