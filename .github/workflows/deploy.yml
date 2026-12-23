@@ -40,4 +40,5 @@ jobs:
             -p image="$IMAGE" registryUser="${{ github.repository_owner }}" registryToken="$REGISTRY_TOKEN" \
                googleClientId="${{ vars.GOOGLE_CLIENT_ID }}" googleClientSecret="$GOOGLE_CLIENT_SECRET" \
                claudeApiKey="$CLAUDE_API_KEY" xBearerToken="$X_BEARER_TOKEN" adminEmail="$ADMIN_EMAIL" \
-               budgetEmail="$BUDGET_EMAIL" budgetStart="${{ vars.BUDGET_START }}"
+               budgetEmail="$BUDGET_EMAIL" budgetStart="${{ vars.BUDGET_START }}" \
+               timeZone="${{ vars.TIME_ZONE || 'Europe/Berlin' }}"

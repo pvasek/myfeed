@@ -1,12 +1,12 @@
 # Deployment
 
-One image starts as `web` or `collector <command>`. `infra/main.bicep` describes every resource in one resource group.
+One image starts as `web` or `collector <command>`. `infra/main.bicep` describes every resource in one resource group. [Deployment architecture](../../docs/deployment-architecture.md) shows them in a diagram and explains each.
 A push to `main` tests, builds, pushes to GitHub's registry and deploys (`.github/workflows/deploy.yml`).
 
 **Not deployed yet.** The steps below need the owner.
 
 ## Manual steps, once
-1. Choose the Azure subscription (a personal one, not an employer's) and create a resource group.
+1. Choose the Azure subscription (a personal one, not an employer's) and create a resource group. Register the resource providers once with your own account, because GitHub's identity has no rights on the subscription: `for p in App OperationalInsights Storage KeyVault ManagedIdentity Consumption; do az provider register -n Microsoft.$p; done`
 2. Create an Entra app registration with a federated credential for this repository's `production` environment, with Owner on the resource group (role assignments need it).
 3. Create a Google OAuth client at https://console.cloud.google.com/auth with a personal Google account:
    1. Create a project, then "Get started": app name, support email, audience **External**, contact email.
@@ -15,7 +15,7 @@ A push to `main` tests, builds, pushes to GitHub's registry and deploys (`.githu
    4. After the first deployment, add to the client the `address` output under "Authorized JavaScript origins" and the `callback` output under "Authorized redirect URIs". It can take from five minutes to a few hours to work.
 4. Create a GitHub token (classic, `read:packages`). **Write its expiry here: ________.** When it expires, the app cannot start from zero. To renew: create a new one, replace the `REGISTRY_TOKEN` secret, run the Deploy workflow.
 5. Create a Claude API key and set a hard monthly limit in the Console.
-6. In GitHub, environment `production`: variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `GOOGLE_CLIENT_ID`, `BUDGET_START` (first of the month); secrets `REGISTRY_TOKEN`, `GOOGLE_CLIENT_SECRET`, `CLAUDE_API_KEY`, `ADMIN_EMAIL` (the administrator's Google account), `BUDGET_EMAIL`, and `X_BEARER_TOKEN` if X is to be read.
+6. In GitHub, create the environment `production` with the variables and secrets listed under "What you supply" in [Deployment architecture](../../docs/deployment-architecture.md).
 7. Run the Deploy workflow. Do 3.4, sign in, and confirm which identity header carries the email; write it into [sign-in](sign-in.md). Then approve everyone else in the app.
 
 ## Facts
