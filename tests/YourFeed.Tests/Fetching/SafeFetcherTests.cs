@@ -99,6 +99,18 @@ public sealed class SafeFetcherTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_token_is_sent_to_its_address_and_not_to_where_that_redirects()
+    {
+        var seen = new List<string>();
+        _server.MapGet("/api", (HttpContext c) => { seen.Add(c.Request.Headers.Authorization.ToString()); return Results.Redirect("/other"); });
+        _server.MapGet("/other", (HttpContext c) => { seen.Add(c.Request.Headers.Authorization.ToString()); return "ok"; });
+
+        await Fetcher().FetchAsync(new SourceRequest(new Uri(_root + "/api")) { Token = "secret" });
+
+        Assert.Equal(["Bearer secret", ""], seen);
+    }
+
+    [Fact]
     public async Task A_permanent_redirect_is_reported_as_a_move()
     {
         _server.MapGet("/old", () => Results.Redirect("/new", permanent: true));

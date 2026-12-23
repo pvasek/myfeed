@@ -14,6 +14,12 @@
 - **Site without a feed:** links in the page's content, on the same host, with at least 15 characters of text, that aren't navigation, tags, pagination or legal pages. Three or more below the page's own path are the posts; otherwise Haiku chooses among the page's links, and can't name any other. Once a day. The site's robots rules are respected. The first fetch marks everything as seen. More than ten unknown links at once are a change of layout and mark as seen too.
 - **Nitter** (off unless switched on): people with a proper X handle who aren't covered. Each at most twice a day, one request at a time with a second before each. An instance that fails, refuses or sends a bot check is left alone for 24 hours, and the next is tried. Reposts and replies are skipped. Nitter channels aren't stored; they follow from the people.
 
+- **X** (needs `X:BearerToken` and people listed in the settings): the official API, with an app-only token, for exactly the listed people, whether or not they are covered elsewhere. Like Nitter channels, these aren't stored. Reposts and replies, also to oneself, are not asked for. Pictures come only from link cards.
+  - Every post returned costs $0.005 and every account looked up $0.01, once. A read asks for what is new since the last good one: a day back the first time, at most three days later on, the newest first.
+  - Limits: dollars a month (20 unless changed) and posts of one person a day (10; at least 5, as X returns no fewer). A read that could pass either isn't made. What was paid for is logged by month (UTC). The limit is the app's own count; the hard limit is set at X.
+  - A refused token, missing credit or too many requests stop reading X for that run. An account that isn't there is looked for again after 30 days.
+  - Listed people count as covered and aren't read through Nitter. Taking someone off the list keeps their items and their name.
+
 ## What arrives in editions
 - The same words by one person on two networks within 24 hours are one entry (at least 30 characters, links and punctuation aside, one may be cut short).
 - **Coverage** counts people; a channel of nobody counts for itself.

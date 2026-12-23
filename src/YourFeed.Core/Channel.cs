@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace YourFeed.Core;
 
 [JsonConverter(typeof(JsonStringEnumConverter<ChannelKind>))]
-public enum ChannelKind { Feed, Bluesky, Mastodon, Site, Digest, Nitter }
+public enum ChannelKind { Feed, Bluesky, Mastodon, Site, Digest, Nitter, X }
 
 /// <summary>Active channels are read. The others stay known, so that their items keep their names.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ChannelState>))]

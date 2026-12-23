@@ -32,11 +32,12 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
-          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           BUDGET_EMAIL: ${{ secrets.BUDGET_EMAIL }}
         run: |
           az deployment group create -g "${{ vars.AZURE_RESOURCE_GROUP }}" -f infra/main.bicep -o none \
             -p image="$IMAGE" registryUser="${{ github.repository_owner }}" registryToken="$REGISTRY_TOKEN" \
                googleClientId="${{ vars.GOOGLE_CLIENT_ID }}" googleClientSecret="$GOOGLE_CLIENT_SECRET" \
-               claudeApiKey="$CLAUDE_API_KEY" allowedEmails="$ALLOWED_EMAILS" \
+               claudeApiKey="$CLAUDE_API_KEY" xBearerToken="$X_BEARER_TOKEN" adminEmail="$ADMIN_EMAIL" \
                budgetEmail="$BUDGET_EMAIL" budgetStart="${{ vars.BUDGET_START }}"

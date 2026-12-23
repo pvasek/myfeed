@@ -422,9 +422,9 @@ public sealed class HealthTests : IDisposable
 
     [Theory]
     [InlineData(Step.Screen, "claude-haiku-5-5", false)]
-    [InlineData(Step.Screen, "claude-sonnet-5-5", true)]
+    [InlineData(Step.Screen, "claude-sonnet-5-6", true)]
     [InlineData(Step.Screen, "claude-opus-5-5", true)]
-    [InlineData(Step.Edition, "claude-sonnet-5-5", true)]
+    [InlineData(Step.Edition, "claude-sonnet-5-6", true)]
     [InlineData(Step.Edition, "claude-haiku-5-5", true)]
     public async Task The_model_of_a_step_can_be_changed_and_takes_effect_on_the_next_call(string step, string model, bool thinking)
     {
@@ -449,8 +449,8 @@ public sealed class HealthTests : IDisposable
     public async Task Changing_one_setting_leaves_the_others()
     {
         await Settings.SetLimitAsync(7);
-        await Settings.SetModelAsync(Step.Screen, "claude-sonnet-5-5");
-        Assert.Equal((7m, "claude-sonnet-5-5", false), ((await Settings.GetAsync()).MonthlyLimit, (await Settings.GetAsync()).Models[Step.Screen], (await Settings.GetAsync()).Nitter.On));
+        await Settings.SetModelAsync(Step.Screen, "claude-sonnet-5-6");
+        Assert.Equal((7m, "claude-sonnet-5-6", false), ((await Settings.GetAsync()).MonthlyLimit, (await Settings.GetAsync()).Models[Step.Screen], (await Settings.GetAsync()).Nitter.On));
     }
 
     [Fact]
@@ -463,9 +463,9 @@ public sealed class HealthTests : IDisposable
             _world.Clock.Advance(TimeSpan.FromDays(1));
         }
         var edition = (await Settings.ChoicesAsync()).Single(c => c.Step == Step.Edition);
-        Assert.Equal("claude-opus-5-5", edition.Model);
+        Assert.Equal("claude-sonnet-5-6", edition.Model);
         // 15 days of use become 30: 3 million tokens in and 0.3 million out.
-        Assert.Equal([("claude-haiku-5-5", 0.45m), ("claude-sonnet-5-5", 9m), ("claude-opus-5-5", 18m)], edition.Costs.Select(c => (c.Model, Math.Round(c.PerMonth!.Value, 2))));
+        Assert.Equal([("claude-haiku-5-5", 0.45m), ("claude-sonnet-5-6", 9m), ("claude-opus-5-5", 18m)], edition.Costs.Select(c => (c.Model, Math.Round(c.PerMonth!.Value, 2))));
     }
 
     [Fact]

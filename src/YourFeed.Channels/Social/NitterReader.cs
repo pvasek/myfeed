@@ -25,10 +25,11 @@ public sealed partial class NitterReader(IWebFetcher web, IDocumentStore store, 
     /// <summary>Nothing unless it is switched on.</summary>
     public static async Task<IReadOnlyList<Channel>> ChannelsAsync(IDocumentStore store, TimeProvider clock, CancellationToken ct = default)
     {
-        if (((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()) is not { Nitter.On: true }) return [];
+        var settings = (await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings();
+        if (!settings.Nitter.On) return [];
         var health = (await store.ReadAsync<HealthList>(Documents.Health, ct))?.Value ?? HealthList.Empty;
         var covered = ((await store.ReadAsync<ChannelList>(Documents.Channels, ct))?.Value ?? ChannelList.Empty).Channels
-            .Where(c => Coverage.IsActive(c, health.Of(c.Id), clock.GetUtcNow())).Select(c => c.PersonId).ToHashSet();
+            .Where(c => Coverage.IsActive(c, health.Of(c.Id), clock.GetUtcNow())).Select(c => c.PersonId).Concat(settings.X.Handles.Select(Person.IdFor)).ToHashSet();
         return [.. ((await store.ReadAsync<PeopleList>(Documents.People, ct))?.Value ?? PeopleList.Empty).People
             .Where(p => !covered.Contains(p.Id)).Select(NitterChannel.For).OfType<Channel>()];
     }

@@ -111,6 +111,49 @@ describe('since the last visit', () => {
   });
 });
 
+describe('read stories', () => {
+  beforeEach(() => { Element.prototype.scrollIntoView = () => {}; });
+  const isRead = async (name: string) => within(await tileOf(name)).queryByText('Read') !== null;
+
+  test('are marked, and stay where they are', async () => {
+    open('/', { '/api/front': front([tile('a'), tile('b', { isRead: true }), tile('c')]) });
+    expect([await isRead('Story a'), await isRead('Story b'), await isRead('Story c')]).toEqual([false, true, false]);
+    expect((await tileOf('Story b')).classList).toContain('read');
+    expect((await screen.findAllByRole('article')).map((a) => within(a).getByRole('heading').textContent)).toEqual(['Story a', 'Story b', 'Story c']);
+  });
+
+  test('a story is read as soon as its page was open', async () => {
+    const { server } = open('/', { '/api/front': front([tile('a'), tile('b')]), '/api/stories/b': story('b') });
+    await userEvent.click(await screen.findByRole('link', { name: 'Story b' }));
+    await waitFor(() => expect(server.sentTo('/api/stories/b/open').length).toBe(1));
+    await userEvent.click(await screen.findByRole('link', { name: /front page/i }));
+    expect([await isRead('Story a'), await isRead('Story b')]).toEqual([false, true]);
+  });
+
+  test.each([['a click', '[MouseLeft]'], ['the middle button', '[MouseMiddle]']])('going straight to the original with %s counts too', async (_, button) => {
+    const { server } = open('/', { '/api/front': front([tile('a'), tile('b')]) });
+    await userEvent.pointer({ keys: button, target: within(await tileOf('Story b')).getByRole('link', { name: /Example/ }) });
+    expect(await isRead('Story b')).toBe(true);
+    expect(await isRead('Story a')).toBe(false);
+    expect(server.sentTo('/api/stories/b/open').length).toBe(1);
+  });
+
+  test('what could not be recorded is not shown as read', async () => {
+    open('/', { '/api/front': front([tile('b')]), 'POST /api/stories/b/open': new Response('', { status: 500 }) });
+    await userEvent.click(within(await tileOf('Story b')).getByRole('link', { name: /Example/ }));
+    await waitFor(async () => expect(await isRead('Story b')).toBe(false));
+  });
+
+  test('after the page is loaded again the server decides, so a story that grew is unread', async () => {
+    const { server } = open('/', { '/api/front': front([tile('b')]) });
+    await userEvent.click(within(await tileOf('Story b')).getByRole('link', { name: /Example/ }));
+    expect(await isRead('Story b')).toBe(true);
+    server.answers['/api/front'] = front([tile('b', { isUpdated: true })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark read' }));
+    await waitFor(async () => expect(await isRead('Story b')).toBe(false));
+  });
+});
+
 describe('last opened', () => {
   test('the tile opened last is marked and in view on return', async () => {
     const seen: Element[] = [];

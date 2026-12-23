@@ -18,7 +18,7 @@ using YourFeed.Storage;
 namespace YourFeed.Collector;
 
 /// <summary>What the collector program can do.</summary>
-public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi claude, TimeProvider clock, LocalTime local, TextWriter output, TextReader? input = null)
+public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi claude, TimeProvider clock, LocalTime local, TextWriter output, TextReader? input = null, string? xToken = null)
 {
     public async Task<int> RunAsync(string[] args, CancellationToken ct = default)
     {
@@ -27,7 +27,7 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
             case ["run"]:
                 var ran = await new SingleRun(store, clock).TryAsync(async token =>
                 {
-                    var summary = await new CollectionRun(store, Readers(), clock, await NitterReader.ChannelsAsync(store, clock, token)).RunAsync(token);
+                    var summary = await new CollectionRun(store, Readers(), clock, [.. await NitterReader.ChannelsAsync(store, clock, token), .. await XReader.ChannelsAsync(store, xToken, token)]).RunAsync(token);
                     var steps = new ClaudeSteps(claude, store, clock);
                     await new Screening(store, steps, clock).RunAsync(token);
                     await new ArticleStage(store, web, clock).RunAsync(token);
@@ -103,7 +103,7 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
     private IReadOnlyList<IChannelReader> Readers() =>
     [
         new FeedReader(web), new BlueskyReader(web), new MastodonReader(web), new SiteReader(web, new ClaudeSteps(claude, store, clock)),
-        new NitterReader(web, store, clock, time => Task.Delay(time, clock)),
+        new NitterReader(web, store, clock, time => Task.Delay(time, clock)), new XReader(web, store, clock, xToken),
     ];
 
     private async Task<int> CompareAsync(string here, string there, CancellationToken ct)

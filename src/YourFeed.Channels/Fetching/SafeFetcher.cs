@@ -54,7 +54,7 @@ public sealed class SafeFetcher : IWebFetcher, IDisposable
             if (redirects > _limits.MaxRedirects) throw new FetchException($"The site sent more than {_limits.MaxRedirects} redirects.");
             if (address.Scheme is not ("http" or "https")) throw new FetchException("The address is not a web address.");
 
-            var (response, next, permanent) = await OnceAsync(request with { Address = address }, ct);
+            var (response, next, permanent) = await OnceAsync(request with { Address = address, Token = redirects == 0 ? request.Token : null }, ct);
             if (next is null) return response! with { MovedTo = movedTo };
 
             address = next;
@@ -102,6 +102,7 @@ public sealed class SafeFetcher : IWebFetcher, IDisposable
         using var message = new HttpRequestMessage(HttpMethod.Get, request.Address);
         message.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (compatible; FeedReader/1.0)");
         message.Headers.TryAddWithoutValidation("Accept", request.Accept ?? "*/*");
+        if (request.Token is not null) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", request.Token);
         if (request.ETag is not null) message.Headers.TryAddWithoutValidation("If-None-Match", request.ETag);
         if (request.LastModified is not null) message.Headers.TryAddWithoutValidation("If-Modified-Since", request.LastModified);
 
@@ -114,7 +115,7 @@ public sealed class SafeFetcher : IWebFetcher, IDisposable
             return (null, next ?? throw new FetchException("The site sent a redirect without an address."), status is 301 or 308);
         }
         if (status == 304) return (New([]), null, false);
-        if (!response.IsSuccessStatusCode) throw new FetchException(Explain(status)) { RetryAfter = WaitOf(response.Headers.RetryAfter) };
+        if (!response.IsSuccessStatusCode) throw new FetchException(Explain(status)) { Status = status, RetryAfter = WaitOf(response.Headers.RetryAfter) };
         return (New(await ReadAsync(response.Content, ct)), null, false);
 
         SourceResponse New(byte[] body) => new(response.StatusCode, body, First(response.Content.Headers, "Content-Type"), request.Address,

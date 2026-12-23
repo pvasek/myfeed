@@ -115,13 +115,28 @@ public sealed class ReadingApiTests : IDisposable
     }
 
     [Theory]
+    [InlineData("/api/front", "tiles")]
+    [InlineData("/api/days/2026-11-28", "tiles")]
+    [InlineData("/api/saved", "stories")]
+    public async Task Every_list_of_stories_says_which_were_read(string path, string list)
+    {
+        async Task<bool> IsRead() => JsonDocument.Parse(await _app.CreateClient().GetStringAsync(path)).RootElement.GetProperty(list)[0].GetProperty("isRead").GetBoolean();
+        await Send(HttpMethod.Put, "/api/saved/s1");
+        Assert.False(await IsRead());
+        await Send(HttpMethod.Post, "/api/stories/s1/open");
+        Assert.True(await IsRead());
+    }
+
+    [Theory]
     [InlineData("POST", "/api/visit")]
     [InlineData("POST", "/api/read")]
     [InlineData("POST", "/api/read/undo")]
     [InlineData("PUT", "/api/saved/s1")]
     [InlineData("DELETE", "/api/saved/s1")]
     [InlineData("POST", "/api/kept/i2")]
+    [InlineData("POST", "/api/stories/s1/open")]
     [InlineData("POST", "/api/stories/s1/ask")]
+    [InlineData("POST", "/api/stories/s1/explainer")]
     public async Task Every_change_needs_the_apps_own_origin(string method, string path) =>
         Assert.Equal(HttpStatusCode.Forbidden, (await _app.CreateClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { }) })).StatusCode);
 
@@ -135,6 +150,43 @@ public sealed class ReadingApiTests : IDisposable
         Assert.Equal("Because of it.", string.Concat(lines.Where(l => l.TryGetProperty("text", out _)).Select(l => l.GetProperty("text").GetString())));
         Assert.True(lines[^1].GetProperty("done").GetBoolean());
     }
+
+    private static readonly object Explained = new
+    {
+        sections = new[] { new { title = "What happened", paragraphs = new[] { "It got faster." }, points = Array.Empty<string>(), code = "" } },
+        diagram = new { title = "", inOrder = false, boxes = Array.Empty<object>(), caption = "" }, numbers = Array.Empty<object>(), forYou = "Try it.", uncertain = "", inShort = "It is faster.",
+    };
+
+    [Fact]
+    public async Task A_story_with_enough_text_is_explained_when_asked_and_has_it_from_then_on()
+    {
+        Assert.False((await Get("/api/stories/s1")).GetProperty("explainerIsDue").GetBoolean());
+        await _app.Store.TryCreateAsync(Documents.Article("i1"), new Article(TextKind.Full, new string('x', 5000), null));
+        Assert.True((await Get("/api/stories/s1")).GetProperty("explainerIsDue").GetBoolean());
+
+        _app.Claude.On(Step.Explain, _ => Explained);
+        var written = await (await Client().PostAsJsonAsync("/api/stories/s1/explainer", new { })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Try it.", written.GetProperty("explainer").GetProperty("forYou").GetString());
+
+        var story = await Get("/api/stories/s1");
+        Assert.False(story.GetProperty("explainerIsDue").GetBoolean());
+        Assert.Equal("It got faster.", story.GetProperty("explainer").GetProperty("sections")[0].GetProperty("paragraphs")[0].GetString());
+        Assert.Equal("It is faster.", story.GetProperty("explainer").GetProperty("inShort").GetString());
+    }
+
+    [Fact]
+    public async Task An_explainer_that_could_not_be_written_says_why()
+    {
+        await _app.Store.TryCreateAsync(Documents.Article("i1"), new Article(TextKind.Full, new string('x', 5000), null));
+        _app.Claude.On(Step.Explain, _ => _app.Claude.Raw("", ClaudeStop.Refused));
+        var response = await Client().PostAsJsonAsync("/api/stories/s1/explainer", new { });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("Claude declined to answer.", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task A_story_that_does_not_exist_is_not_explained() =>
+        Assert.Equal(HttpStatusCode.NotFound, await Send(HttpMethod.Post, "/api/stories/nothing/explainer"));
 
     [Fact]
     public async Task A_refused_question_is_explained()

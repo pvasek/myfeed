@@ -38,11 +38,11 @@ public sealed class SummaryTests : IDisposable
     {
         await Text("a", "The whole text of a"); await Text("b", "The whole text of b");
         await Story("s", "a", "b");
-        Says("One. Two. Three.");
+        Says("One. Two.");
 
         await Run();
 
-        Assert.Equal("One. Two. Three.", (await SummaryOf("s"))!.Text);
+        Assert.Equal("One. Two.", (await SummaryOf("s"))!.Text);
         Assert.Equal(["The whole text of a", "The whole text of b"], Data().GetProperty("sources").EnumerateArray().Select(s => s.GetProperty("text").GetString()));
         Assert.Equal("claude-haiku-5-5", _world.Claude.Calls.Single().Model);
     }
@@ -51,7 +51,7 @@ public sealed class SummaryTests : IDisposable
     public async Task A_summary_is_written_once()
     {
         await Story("s", "a");
-        Says("One. Two. Three.");
+        Says("One. Two.");
         await Run();
         await Run();
         Assert.Single(_world.Claude.Calls);
@@ -87,9 +87,9 @@ public sealed class SummaryTests : IDisposable
         await Run();
         Assert.Null(await SummaryOf("s"));
 
-        Says("One. Two. Three.");
+        Says("One. Two.");
         await Run();
-        Assert.Equal("One. Two. Three.", (await SummaryOf("s"))!.Text);
+        Assert.Equal("One. Two.", (await SummaryOf("s"))!.Text);
     }
 
     [Fact]
@@ -159,12 +159,12 @@ public sealed class SummaryTests : IDisposable
     }
 
     [Fact]
-    public async Task At_most_five_sentences_are_kept()
+    public async Task At_most_two_sentences_are_kept()
     {
         await Story("s", "a");
-        Says("One. Two v. 1.5 of it! Three? Four. Five. Six. Seven.");
+        Says("One v. 1.5 of it! Two? Three. Four.");
         await Run();
-        Assert.Equal("One. Two v. 1.5 of it! Three? Four. Five.", (await SummaryOf("s"))!.Text);
+        Assert.Equal("One v. 1.5 of it! Two?", (await SummaryOf("s"))!.Text);
     }
 
     [Fact]

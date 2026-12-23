@@ -49,7 +49,7 @@ export function Topics({ topics, change }: { topics: Topic[]; change: Change }) 
 }
 
 /** A number that is sent with Enter or when the box is left. */
-function NumberBox({ label, value, onDone }: { label: string; value: number; onDone: (value: number) => void }) {
+export function NumberBox({ label, value, onDone }: { label: string; value: number; onDone: (value: number) => void }) {
   const [text, setText] = useState(String(value));
   const done = () => { const n = Number(text); if (text.trim() && Number.isFinite(n) && n !== value) onDone(n); };
   return (
@@ -101,9 +101,9 @@ export function LearnedList({ learned, change }: { learned: Learned[]; change: C
 }
 
 export const stepNames: Record<string, string> = {
-  screen: 'Screening', edition: 'Grouping and ranking', summary: 'Summaries', ask: 'Ask', site: 'Sites without a feed', resolve: 'Finding people', learn: 'Learning',
+  screen: 'Screening', edition: 'Grouping and ranking', summary: 'Short summaries', explain: 'Full summaries', ask: 'Ask', site: 'Sites without a feed', resolve: 'Finding people', learn: 'Learning',
 };
-const modelNames: Record<string, string> = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'claude-opus-5-5': 'Opus 5.5' };
+const modelNames: Record<string, string> = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-opus-5-5': 'Opus 5.5' };
 
 export function ClaudeSettings({ limit, steps, change }: { limit: number; steps: Step[]; change: Change }) {
   return (

@@ -1,15 +1,21 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http.Features;
+using YourFeed.Core.Access;
 
 namespace YourFeed.Web;
 
-/// <summary>Only addresses on the allowlist get in. Container Apps signs people in before requests reach the app.</summary>
-public sealed class SignIn(RequestDelegate next, IConfiguration configuration)
+/// <summary>Who a request comes from.</summary>
+/// <param name="IsSignedIn">False on the laptop, where nobody signs in.</param>
+public sealed record Visitor(string? Email, bool IsAdministrator, bool IsSignedIn)
 {
-    private readonly HashSet<string> _allowed = new(
-        (configuration["Auth:AllowedEmails"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-        StringComparer.OrdinalIgnoreCase);
+    public static Visitor Of(HttpContext context) => context.Features.GetRequiredFeature<Visitor>();
+}
 
+/// <summary>Only the administrator and approved people get in. Container Apps signs people in before requests reach the app.</summary>
+public sealed class SignIn(RequestDelegate next, AccessDesk access)
+{
     /// <summary>Adds sign-in, or the laptop bypass where that is safe.</summary>
     public static void Use(WebApplication app)
     {
@@ -20,22 +26,31 @@ public sealed class SignIn(RequestDelegate next, IConfiguration configuration)
         }
         if (!app.Environment.IsDevelopment() || !string.IsNullOrEmpty(app.Configuration["CONTAINER_APP_NAME"]))
             throw new InvalidOperationException("Auth:Bypass is only for development on the laptop.");
+        var owner = new Visitor(app.Services.GetRequiredService<AccessDesk>().Administrator, IsAdministrator: true, IsSignedIn: false);
+        app.Use((context, next) =>
+        {
+            context.Features.Set(owner);
+            return next(context);
+        });
     }
 
     public async Task InvokeAsync(HttpContext context)
     {
         var email = VerifiedEmail(context.Request.Headers["X-MS-CLIENT-PRINCIPAL"]);
-        if (email is not null && _allowed.Contains(email))
+        if (await access.MayEnterAsync(email, context.RequestAborted))
         {
+            context.Features.Set(new Visitor(email!.ToLowerInvariant(), access.IsAdministrator(email), IsSignedIn: true));
             await next(context);
             return;
         }
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "text/html; charset=utf-8";
-        await context.Response.WriteAsync("""
-            <!doctype html><html lang="en"><meta charset="utf-8"><title>Your feed</title>
+        var account = email is null ? "" : $"<p>You signed in as <b>{HtmlEncoder.Default.Encode(email)}</b>.</p>";
+        await context.Response.WriteAsync($"""
+            <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Your feed</title>
             <h1>This account is not allowed</h1>
-            <p>Your feed is private. <a href="/.auth/logout">Sign out</a> and use another account.</p></html>
+            {account}
+            <p>Your feed is private. Ask its administrator for access, or <a href="/.auth/logout">sign out</a> and use another account.</p></html>
             """);
     }
 

@@ -4,6 +4,7 @@ using YourFeed.Channels.Sites;
 using YourFeed.Channels.Sources;
 using YourFeed.Claude;
 using YourFeed.Core;
+using YourFeed.Core.Access;
 using YourFeed.Core.Asking;
 using YourFeed.Core.Fetching;
 using YourFeed.Core.Reading;
@@ -22,11 +23,14 @@ public sealed class WebProgram
         builder.Services.AddSingleton(services => DocumentStores.Open(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(services => new LocalTime(services.GetRequiredService<IConfiguration>()["TimeZone"]));
+        builder.Services.AddSingleton(services => new AccessDesk(
+            services.GetRequiredService<IDocumentStore>(), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IConfiguration>()["Auth:AdminEmail"]));
         builder.Services.AddSingleton<ItemList>();
         builder.Services.AddSingleton<StatusPage>();
         builder.Services.AddSingleton<Spending>();
         builder.Services.AddSingleton<ReadingDesk>();
         builder.Services.AddSingleton<AskDesk>();
+        builder.Services.AddSingleton<ExplainerDesk>();
         builder.Services.AddSingleton<ClaudeSteps>();
         builder.Services.AddSingleton<IWebFetcher, SafeFetcher>();
         builder.Services.AddSingleton<SourcesDesk>();
@@ -35,6 +39,7 @@ public sealed class WebProgram
         builder.Services.AddSingleton<ArchiveDesk>();
         builder.Services.AddSingleton<SettingsDesk>();
         builder.Services.AddSingleton<SuggestionDesk>();
+        builder.Services.AddSingleton<XDesk>();
         builder.Services.AddSingleton<FeedFinder>();
         builder.Services.AddSingleton<AccountFinder>();
         builder.Services.AddSingleton<SiteReader>();
@@ -46,7 +51,14 @@ public sealed class WebProgram
         app.UseProtection();
         SignIn.Use(app);
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            // Built files carry a hash of their content in their name.
+            OnPrepareResponse = file =>
+            {
+                if (file.Context.Request.Path.StartsWithSegments("/assets")) file.Context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            },
+        });
 
         app.MapGet("/api/status", (StatusPage status, CancellationToken ct) => status.GetAsync(ct));
         app.MapGet("/api/items", (ItemList items, CancellationToken ct) => items.GetAsync(ct));
@@ -61,6 +73,7 @@ public sealed class WebProgram
         });
         app.MapGet("/images/{**rest}", () => Results.NotFound());
 
+        app.MapAccess();
         app.MapReading();
         app.MapSources();
         app.MapTuning();

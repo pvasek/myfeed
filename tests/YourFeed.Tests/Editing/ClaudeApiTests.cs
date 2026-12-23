@@ -81,6 +81,7 @@ public sealed class ClaudeApiTests : IAsyncLifetime
     [Theory]
     [InlineData("max_tokens", ClaudeStop.CutOff)]
     [InlineData("refusal", ClaudeStop.Refused)]
+    [InlineData("schema_enforcement_failed", ClaudeStop.WrongShape)]
     [InlineData("end_turn", ClaudeStop.End)]
     public async Task The_way_it_stopped_is_reported(string reason, ClaudeStop stop)
     {

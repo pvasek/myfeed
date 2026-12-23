@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { front, open, story, tile } from './testing';
+import { App } from './App';
+import { explainer, front, open, story, tile } from './testing';
 
 beforeEach(() => sessionStorage.clear());
 
@@ -68,6 +69,93 @@ describe('story page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Saved' }));
     expect(server.sent.filter((s) => s.method === 'DELETE').map((s) => s.url)).toEqual(['/api/saved/a']);
     expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+});
+
+describe('the full summary', () => {
+  const region = () => screen.findByRole('region', { name: 'Full summary' });
+
+  test('shows every part it has', async () => {
+    open('/story/a', { '/api/stories/a': story('a', { explainer: explainer({
+      sections: [
+        { title: 'What happened', paragraphs: ['It got faster.', 'And smaller.'], points: [], code: '' },
+        { title: 'How to turn it on', paragraphs: [], points: ['First', 'Second'], code: 'fast: true' },
+      ],
+      diagram: { title: 'How a push travels', inOrder: true, boxes: [{ name: 'Push', text: 'Goes to storage.' }, { name: 'Fetch', text: 'Hits a cache.' }], caption: 'The cache does the work.' },
+      numbers: [{ value: '80%', label: 'lower latency' }], forYou: 'Try it.', uncertain: 'Only the vendor says so.',
+    }) }) });
+    const full = within(await region());
+    expect(full.getAllByRole('heading').map((h) => h.textContent)).toEqual(
+      ['What happened', 'How a push travels', 'Key numbers', 'How to turn it on', 'What it means for you', 'What’s uncertain']);
+    for (const text of ['And smaller.', 'Second', 'fast: true', 'Hits a cache.', 'The cache does the work.', '80%', 'lower latency', 'Try it.', 'Only the vendor says so.'])
+      expect(full.getByText(text)).toBeTruthy();
+  });
+
+  test('leaves out the parts it does not have', async () => {
+    open('/story/a', { '/api/stories/a': story('a', { explainer: explainer() }) });
+    expect(within(await region()).getAllByRole('heading').map((h) => h.textContent)).toEqual(['What happened']);
+  });
+
+  test('numbers in brackets lead to their source', async () => {
+    open('/story/a', { '/api/stories/a': story('a', { sources: [source(1), source(2, { link: null })], explainer: explainer({
+      sections: [{ title: 'What happened', paragraphs: ['Fast [1]. Small [2]. Odd [9].'], points: [], code: '' }] }) }) });
+    const full = within(await region());
+    expect(full.getByRole('link', { name: 'Source 1: Outlet 1' }).getAttribute('href')).toBe('https://example.com/1');
+    expect(full.getAllByRole('link').length).toBe(1);
+    expect((await region()).textContent).toContain('Fast1. Small2. Odd.');
+  });
+
+  test('is written when the story is opened, once, and shown when it is there', async () => {
+    let finish = (_: Response) => {};
+    const { server } = open('/story/a', { '/api/stories/a': story('a', { explainerIsDue: true }), 'POST /api/stories/a/explainer': () => new Promise((done) => { finish = done; }) });
+    expect(await screen.findByText(/is being written/i)).toBeTruthy();
+    expect(screen.getByText('The summary in a few sentences.')).toBeTruthy();
+    finish(Response.json({ explainer: explainer() }));
+    expect(await screen.findByText('It got faster.')).toBeTruthy();
+    expect(screen.queryByText(/is being written/i)).toBeNull();
+    expect(server.sentTo('/api/stories/a/explainer').length).toBe(1);
+  });
+
+  test('brings its own short version, which takes the place of the first one', async () => {
+    let finish = (_: Response) => {};
+    open('/story/a', { '/api/stories/a': story('a', { explainerIsDue: true }), 'POST /api/stories/a/explainer': () => new Promise((done) => { finish = done; }) });
+    expect(await screen.findByText('The summary in a few sentences.')).toBeTruthy();
+    finish(Response.json({ explainer: explainer() }));
+    expect(await screen.findByText('It is faster.')).toBeTruthy();
+    expect(screen.queryByText('The summary in a few sentences.')).toBeNull();
+  });
+
+  test('without a short version the first one stays', async () => {
+    open('/story/a', { '/api/stories/a': story('a', { explainer: explainer({ inShort: '' }) }) });
+    await region();
+    expect(screen.getByText('The summary in a few sentences.')).toBeTruthy();
+  });
+
+  test('is not asked for when it is there or the sources say too little', async () => {
+    const { server } = open('/story/a', { '/api/stories/a': story('a') });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() => expect(server.sentTo('/api/stories/a/open').length).toBe(1));
+    expect(server.sentTo('/api/stories/a/explainer')).toEqual([]);
+    expect(screen.queryByRole('region', { name: 'Full summary' })).toBeNull();
+  });
+
+  test('an older one stays until the new one is there', async () => {
+    let finish = (_: Response) => {};
+    open('/story/a', { '/api/stories/a': story('a', { explainer: explainer(), explainerIsDue: true }), 'POST /api/stories/a/explainer': () => new Promise((done) => { finish = done; }) });
+    expect(await screen.findByText('It got faster.')).toBeTruthy();
+    expect(screen.getByText(/being updated/i)).toBeTruthy();
+    finish(Response.json({ explainer: explainer({ forYou: 'New.' }) }));
+    expect(await screen.findByText('New.')).toBeTruthy();
+    expect(screen.queryByText(/being updated/i)).toBeNull();
+  });
+
+  test('a failure says why and can be tried again', async () => {
+    const { server } = open('/story/a', { '/api/stories/a': story('a', { explainerIsDue: true }), 'POST /api/stories/a/explainer': () => Response.json({ error: 'Claude declined to answer.' }, { status: 503 }) });
+    expect((await screen.findByRole('alert')).textContent).toContain('Claude declined to answer.');
+    server.answers['POST /api/stories/a/explainer'] = { explainer: explainer() };
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('It got faster.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -148,6 +236,20 @@ describe('past days', () => {
     expect(await screen.findByText(/no such day/i)).toBeTruthy();
   });
 
+  test('a story opened from it leads back to it, also after a reload', async () => {
+    Element.prototype.scrollIntoView = () => {};
+    const { unmount } = open('/day/2026-11-26', { '/api/days/2026-11-26': day, '/api/stories/old': story('old'), '/api/front': front([]) });
+    await userEvent.click(await screen.findByRole('link', { name: 'Story old' }));
+    await screen.findByText('The summary in a few sentences.');
+    expect(screen.getByRole('button', { name: /26 November/ })).toBeTruthy();
+
+    unmount();
+    render(<App />);
+    await userEvent.click(await screen.findByRole('link', { name: /Back to Thursday,? 26 November/ }));
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('26 November');
+    expect(await screen.findByText('Last opened')).toBeTruthy();
+  });
+
   test('leads back to since the last visit', async () => {
     open('/day/2026-11-26', { '/api/days/2026-11-26': day, '/api/front': front([tile('a')]) });
     await userEvent.click(await screen.findByRole('link', { name: /Back to since your last visit/ }));
@@ -159,6 +261,15 @@ describe('saved', () => {
   test('lists saved stories', async () => {
     open('/saved', { '/api/saved': { stories: [{ id: 'a', title: 'Story a', subtitle: 'S', topic: 'AI', image: null, updated: '2026-11-28T05:00:00Z', posts: 2, outlets: ['Example'] }] }, '/api/front': front([]) });
     expect((await screen.findByRole('link', { name: 'Story a' })).getAttribute('href')).toBe('/story/a');
+  });
+
+  test('a story opened from there leads back there', async () => {
+    Element.prototype.scrollIntoView = () => {};
+    open('/saved', { '/api/saved': { stories: [{ id: 'a', title: 'Story a', subtitle: 'S', topic: 'AI', image: null, updated: '2026-11-28T05:00:00Z', posts: 2, outlets: ['Example'] }] }, '/api/stories/a': story('a'), '/api/front': front([]) });
+    await userEvent.click(await screen.findByRole('link', { name: 'Story a' }));
+    await userEvent.click(await screen.findByRole('link', { name: /Back to saved stories/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Saved' })).toBeTruthy();
+    expect(await screen.findByText('Last opened')).toBeTruthy();
   });
 
   test('explains itself when empty', async () => {

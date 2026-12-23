@@ -10,7 +10,7 @@ public sealed record ModelCost(string Model, decimal? PerMonth);
 /// <summary>What Claude may cost, and which model does what.</summary>
 public sealed class SettingsDesk(IDocumentStore store, TimeProvider clock)
 {
-    public static readonly IReadOnlyList<string> Models = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
+    public static readonly IReadOnlyList<string> Models = ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-5"];
 
     private const decimal HighestLimit = 1000;
     private const double DaysInMonth = 30, LeastDays = 3;

@@ -8,17 +8,26 @@ Pages are put together from edition files and the reader's state. Reading a page
 - The boundary moves when the reader presses Mark read (to the newest edition on the page), or when a new visit starts after more than four hours without activity (to the newest edition that had been shown). Reporting a visit, opening a story, saving and keeping are activity; looking at a past day is not. It never moves back, and never past an edition that exists.
 - Undo restores the boundary from before Mark read.
 - A story is **updated** when the reader has seen it before and it gained something since. Those sources are marked new on its page. A story that grew before it was ever seen is simply new.
+- A story is **read** once its page or, from its tile, the original was opened. It stays in place, is shown quieter and marked Read on the front page, on past days and among the saved. The state keeps the version that was seen, for 90 days, so a story that gains something is unread again. Mark read and Save do not make a story read.
 - The tile opened last is marked and scrolled into view. This lives in the browser tab only.
 
 ## Pages
-- **Front:** lead with two tiles under it, two side tiles, grid, Left out, Mark read. Pictures are fixed strips from our own storage and never grow. Header of one line, with a bar at the bottom on a phone.
-- **Story** (`/story/<id>`): summary, numbered sources, Save, Ask. Every tile opens it. With a single source, the tile's outlet and a button on the page lead straight to the original.
+- **Front:** lead with two tiles under it, two side tiles, grid, Left out, Mark read. Pictures are fixed strips from our own storage, always above the headline, also on a phone, and never grow. Header of one line with the icon, which leads here, the date menu and the account button ([sign-in](sign-in.md)), and a bar at the bottom on a phone.
+- **Story** (`/story/<id>`): short summary, full summary, numbered sources, Save, Ask. Every tile opens it. With a single source, the tile's outlet and a button on the page lead straight to the original. Back leads to the list the story was opened from (since the last visit, a day, or saved), which the date menu keeps showing, and where the story is marked and scrolled to. It stays at the top while scrolling.
 - **Day** (`/day/<date>`): the day's stories and everything collected, with a link to the story an item became part of. The menu lists seven days and a calendar.
 - **Saved** (`/saved`): newest first, kept for good. **Everything collected** (`/items`): the plain list.
 - Unknown pages, stories and days, empty pages, failed loads and failed changes explain themselves.
+
+## Full summary
+Written by Sonnet from the sources' whole texts (at most 80,000 characters, shared equally) when a story is opened for the first time, and kept. The short summary of the last edition is on the page at once. The full one appears below it when it is ready and brings its own short version, which takes its place.
+- **When:** only for stories whose sources have at least 1,500 characters together. A story that has gained a source gets a new one at the next opening; until then the old one is shown. Several openings at once share one call. A reader who leaves finds it later.
+- **In short:** written by the same model in the same answer, after everything else, so it is chosen from all the sources and all the details below it. One or two sentences, about 30 words, without source numbers. If it is empty, the short summary of the edition stays.
+- **Parts:** sections (the first is "What happened"; with paragraphs, points or code), a picture of two to six boxes, key numbers, what it means for this reader (told the boosted topics and what was learned) and what is uncertain. Empty parts are left out.
+- **Checks:** a key number is shown only when its figures are in a source. Numbers in brackets lead to the numbered sources; those of sources that don't exist are removed, and with a single source all are. Everything is shown as text.
+- A failure is explained and can be tried again. The spending limit applies.
 
 ## Ask
 A question of 1 to 1,000 characters is answered from the story's stored texts (at most 200,000 characters), streamed line by line as JSON. At most 20 a day in the owner's time zone. It counts towards spending, also when the reader walks away. Neither question nor answer is stored. An answer without its last line is not complete, and the page says so.
 
 ## State and events
-Boundary, saved stories and kept items are one document, changed only with guarded updates, so two devices can't overwrite each other. Opening, saving, unsaving, keeping and asking are recorded in a monthly log.
+Boundary, read stories, saved stories and kept items are one document, changed only with guarded updates, so two devices can't overwrite each other. Opening, saving, unsaving, keeping and asking are recorded in a monthly log.

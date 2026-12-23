@@ -18,6 +18,8 @@ public static class Documents
     public const string Moves = "index/moves.json";
     public const string Rechecks = "index/rechecks.json";
     public const string Nitter = "index/nitter.json";
+    public const string XAccounts = "index/x-accounts.json";
+    public static string XUsage(string month) => $"x/usage-{month}.jsonl";
     public const string Mentions = "index/mentions.json";
     public const string DigestsFolder = "digests/";
     public static string Digest(DateTimeOffset at, string itemId) => $"{DigestsFolder}{at.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}-{itemId}.json";
@@ -34,6 +36,7 @@ public static class Documents
     public const string Preferences = "user/preferences.json";
     public const string Learned = "user/learned.json";
     public const string Settings = "user/settings.json";
+    public const string Approved = "access/approved.json";
     public const string ArticlesFolder = "articles/";
     public static string FeedText(string itemId) => $"texts/{itemId}.json";
     public static string Article(string itemId) => ArticlesFolder + itemId + ".json";
@@ -51,6 +54,7 @@ public static class Documents
     public const string Links = "index/links.json";
     public const string Draft = "index/draft.json";
     public static string Story(string id) => $"stories/{id}.json";
+    public static string Explainer(string storyId) => $"explainers/{storyId}.json";
     public static string Edition(DateTimeOffset slot) => EditionsFolder + slot.UtcDateTime.ToString(SlotFormat, CultureInfo.InvariantCulture) + ".json";
     public static DateTimeOffset? EditionSlot(string name) =>
         DateTime.TryParseExact(name[EditionsFolder.Length..], SlotFormat + "'.json'", CultureInfo.InvariantCulture,

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using YourFeed.Core.Asking;
 using YourFeed.Core.Editing;
 using YourFeed.Core.Reading;
 
@@ -47,13 +48,24 @@ public static class ReadingApi
             return Results.Ok(new { Date = DateOf(page.Date), Tiles = page.Tiles.Select(ViewOf), page.Items });
         });
 
-        app.MapGet("/api/stories/{id}", async (string id, ReadingDesk desk, CancellationToken ct) =>
-            await desk.StoryAsync(id, ct) is { } page ? Results.Ok(new
+        app.MapGet("/api/stories/{id}", async (string id, ReadingDesk desk, ExplainerDesk explainers, CancellationToken ct) =>
+        {
+            if (await desk.StoryAsync(id, ct) is not { } page) return Results.NotFound();
+            var (explainer, isDue) = await explainers.FindAsync(page.Story, ct);
+            return Results.Ok(new
             {
                 page.Story.Id, page.Story.Title, page.Story.Subtitle, page.Story.Topic, page.Story.Developing, page.Story.NeedsAction, page.Story.Image,
                 page.Story.Updated, Summary = page.Story.Summary?.Text, FromExcerpts = page.Story.Summary?.FromExcerpts ?? false, page.IsSaved, page.Feedback, page.Why,
+                Explainer = explainer, ExplainerIsDue = isDue,
                 Sources = page.Sources.Select(s => new { s.Source.Outlet, s.Source.Title, s.Source.Link, s.Source.Excerpt, s.Source.Published, s.Source.IsPost, s.IsNew }),
-            }) : Results.NotFound());
+            });
+        });
+        app.MapPost("/api/stories/{id}/explainer", async (string id, ReadingDesk desk, ExplainerDesk explainers, CancellationToken ct) =>
+        {
+            if (await desk.StoryAsync(id, ct) is null) return Results.NotFound();
+            try { return Results.Ok(new { Explainer = await explainers.WriteAsync(id, ct) }); }
+            catch (ClaudeFailedException e) { return Results.Json(new { error = e.Message }, statusCode: StatusCodes.Status503ServiceUnavailable); }
+        });
         app.MapPost("/api/stories/{id}/open", async (string id, ReadingDesk desk, CancellationToken ct) =>
         {
             await desk.OpenedAsync(id, ct);
@@ -62,7 +74,7 @@ public static class ReadingApi
         app.MapPost("/api/stories/{id}/ask", AskAsync);
 
         app.MapGet("/api/saved", async (ReadingDesk desk, CancellationToken ct) =>
-            new { Stories = (await desk.SavedAsync(ct)).Select(s => new { s.Id, s.Title, s.Subtitle, s.Topic, s.Image, s.Updated, Posts = s.Sources.Count, Outlets = s.Sources.Select(x => x.Outlet).Distinct() }) });
+            new { Stories = (await desk.SavedAsync(ct)).Select(v => new { v.Story.Id, v.Story.Title, v.Story.Subtitle, v.Story.Topic, v.Story.Image, v.Story.Updated, v.IsRead, Posts = v.Story.Sources.Count, Outlets = v.Story.Sources.Select(x => x.Outlet).Distinct() }) });
         app.MapPut("/api/saved/{id}", async (string id, ReadingDesk desk, CancellationToken ct) => await desk.SaveAsync(id, ct) ? Results.NoContent() : Results.NotFound());
         app.MapDelete("/api/saved/{id}", async (string id, ReadingDesk desk, CancellationToken ct) =>
         {
@@ -98,7 +110,7 @@ public static class ReadingApi
     private static object ViewOf(TileView view) => new
     {
         view.Tile.StoryId, view.Tile.Title, view.Tile.Subtitle, view.Tile.Topic, view.Tile.Posts, view.Tile.Developing, view.Tile.NeedsAction,
-        view.Tile.Outlets, view.Tile.Image, view.Tile.Link, view.Tile.Newest, view.IsUpdated,
+        view.Tile.Outlets, view.Tile.Image, view.Tile.Link, view.Tile.Newest, view.IsUpdated, view.IsRead,
     };
 
     private static string DateOf(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

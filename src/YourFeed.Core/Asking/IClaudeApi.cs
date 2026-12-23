@@ -24,7 +24,8 @@ public sealed record ClaudePart(string? Text, ClaudeStop? Stop, ClaudeUsage? Usa
 /// <param name="Schema">The shape of the answer, or nothing for plain text.</param>
 public sealed record ClaudeCall(string Step, string Model, string Instructions, string Data, JsonElement? Schema, int MaxTokens, bool Thinking);
 
-public enum ClaudeStop { End, CutOff, Refused }
+/// <summary>The answer is only to be used when it came to its end.</summary>
+public enum ClaudeStop { End, CutOff, Refused, WrongShape }
 
 public sealed record ClaudeReply(string Text, ClaudeStop Stop, ClaudeUsage Usage);
 
@@ -42,6 +43,7 @@ public static class Step
     public const string Screen = "screen";
     public const string Edition = "edition";
     public const string Summary = "summary";
+    public const string Explain = "explain";
     public const string Ask = "ask";
     public const string Site = "site";
     public const string Learn = "learn";

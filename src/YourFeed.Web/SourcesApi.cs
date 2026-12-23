@@ -1,4 +1,5 @@
 using YourFeed.Channels.Sites;
+using YourFeed.Channels.Social;
 using YourFeed.Channels.Sources;
 using YourFeed.Core;
 using YourFeed.Core.Fetching;
@@ -26,7 +27,7 @@ public static class SourcesApi
 
     public static void MapSources(this WebApplication app)
     {
-        app.MapGet("/api/sources", async (SourcesDesk desk, SuggestionDesk suggestions, PreferencesDesk preferences, IDocumentStore store, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/sources", async (SourcesDesk desk, SuggestionDesk suggestions, PreferencesDesk preferences, XDesk x, IConfiguration configuration, IDocumentStore store, TimeProvider clock, CancellationToken ct) =>
         {
             var set = await preferences.GetAsync(ct);
             var counts = (await store.ReadAsync<SourceCounts>(Documents.Counts, ct))?.Value ?? SourceCounts.Empty;
@@ -39,8 +40,10 @@ public static class SourcesApi
                 Group = ChannelHealthGroups.Of(c.Health, now).ToString(), IsUnusuallySilent = ChannelHealthGroups.IsUnusuallySilent(c.Health, now),
             };
             var page = await desk.PageAsync(ct);
+            var onX = await x.GetAsync(ct);
             return new
             {
+                X = new { onX.Handles, onX.MonthlyLimit, onX.PerDay, onX.Spent, HasToken = XReader.TokenOf(configuration["X:BearerToken"]) is not null },
                 CanUndoArchive = (await store.ReadAsync<LastArchive>(Documents.LastArchive, ct))?.Value.Channels.Count > 0,
                 page.Covered, page.NotCovered, Queued = (await suggestions.QueueAsync(ct)).Count,
                 Nitter = ((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()).Nitter.On,
@@ -109,6 +112,12 @@ public static class SourcesApi
             await desk.ConfirmAsync(id, ct) ? Results.NoContent() : Results.NotFound());
         app.MapPost("/api/sources/suggestions/{id}/reject", async (string id, SuggestionDesk desk, CancellationToken ct) =>
             await desk.RejectAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+
+        app.MapPost("/api/sources/x", async (Handles body, XDesk desk, CancellationToken ct) => new { Ignored = await desk.SetHandlesAsync(body.text ?? "", ct) });
+        app.MapPut("/api/sources/x/limit", async (TuningApi.Number body, XDesk desk, CancellationToken ct) =>
+            await desk.SetLimitAsync(body.value, ct) ? Results.NoContent() : Results.BadRequest());
+        app.MapPut("/api/sources/x/per-day", async (TuningApi.Number body, XDesk desk, CancellationToken ct) =>
+            body.value is >= 1 and <= 1000 && await desk.SetPerDayAsync((int)body.value, ct) ? Results.NoContent() : Results.BadRequest());
 
         app.MapPut("/api/sources/nitter", async (Switch body, IDocumentStore store, CancellationToken ct) =>
         {

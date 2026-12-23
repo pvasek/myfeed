@@ -30,8 +30,8 @@ Pure and without a model, over kept items.
 - An edition holds everything its tiles show, and what was left out since the one before, with reason and category. An item the reader kept comes back into the next edition.
 - **Crash safety:** the whole edition is stored as a draft first. Then stories, the edition (create-only), placed items and links are written, and the draft is marked applied. A run that died is finished by the next one without asking again.
 
-## Summaries
-After an edition, Haiku writes three to five sentences for every story of the last seven days that has none or has gained a source, from the sources' texts (at most 75,000 characters, shared equally). At most five sentences are kept. It records whether only excerpts were available. After a failure the old summary stays, or there is none, and the next run tries again.
+## Short summaries
+These are shown until a story has its full summary, which brings its own short version, and for stories too short for one. After an edition, Haiku writes one or two sentences, about 30 words, for every story of the last seven days that has none or has gained a source, from the sources' texts (at most 75,000 characters, shared equally). At most two sentences are kept. It records whether only excerpts were available. After a failure the old summary stays, or there is none, and the next run tries again.
 
 ## Replay
 `replay <from> <to> <folder>` rebuilds screening, editions and summaries of at most a month from stored items into an empty folder, slot by slot. It prints the expected cost and asks nothing without "yes". Real data is untouched, except that what it costs counts towards the month.

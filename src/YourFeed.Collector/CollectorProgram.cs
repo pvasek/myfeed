@@ -1,6 +1,7 @@
 using Azure.Identity;
 using Microsoft.Extensions.Configuration;
 using YourFeed.Channels.Fetching;
+using YourFeed.Channels.Social;
 using YourFeed.Claude;
 using YourFeed.Core;
 using YourFeed.Storage;
@@ -30,6 +31,6 @@ public static class CollectorProgram
 
         using var web = new SafeFetcher();
         var claude = ClaudeApi.Open(configuration);
-        return await new Commands(DocumentStores.Open(configuration), web, claude, TimeProvider.System, new LocalTime(configuration["TimeZone"]), Console.Out, Console.In).RunAsync(args);
+        return await new Commands(DocumentStores.Open(configuration), web, claude, TimeProvider.System, new LocalTime(configuration["TimeZone"]), Console.Out, Console.In, XReader.TokenOf(configuration["X:BearerToken"])).RunAsync(args);
     }
 }

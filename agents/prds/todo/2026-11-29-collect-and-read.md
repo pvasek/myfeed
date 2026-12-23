@@ -107,7 +107,7 @@ This is the first slice of the product. It is plain, but it is deployed, signed 
 
 ### Sign-in module
 - Container Apps built-in authentication with Google sits in front of the web app and requires sign-in for every request. Microsoft states that external requests aren't allowed to set the identity headers.
-- The app reads the identity, takes the verified email, and compares it without regard to case against the configured allowlist. Anything missing or malformed is refused. The platform has no per-email restriction for Google, so this check is the app's own.
+- The app reads the identity, takes the verified email, and compares it without regard to case against the configured allowlist. Anything missing or malformed is refused. The platform has no per-email restriction for Google, so this check is the app's own. (Changed on 2026-12-23: the setting names one administrator, who approves everyone else inside the app. See the sign-in spec.)
 - Microsoft's page doesn't say which header carries the email. The first deployment has to confirm it before the check is written against it.
 - The laptop bypass works only in the development environment, and the app refuses to start if it is enabled while running in Azure.
 - Requests that change data must be same-origin. Responses carry a strict content security policy.

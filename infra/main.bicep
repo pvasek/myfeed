@@ -12,8 +12,11 @@ param googleClientId string
 param googleClientSecret string
 @secure()
 param claudeApiKey string
-@description('Comma-separated addresses that may sign in. Empty refuses everyone.')
-param allowedEmails string
+@secure()
+@description('Token of an app on X. Empty means X is not read.')
+param xBearerToken string = ''
+@description('Google account of the administrator, who approves everyone else in the app. Empty means nobody is the administrator.')
+param adminEmail string
 param budgetEmail string
 param timeZone string = 'Europe/Berlin'
 @description('First day of the month of the first deployment, e.g. 2026-12-01. Keep it the same afterwards.')
@@ -92,6 +95,11 @@ resource claudeSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   name: 'Claude--ApiKey'
   properties: { value: claudeApiKey }
 }
+resource xSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (!empty(xBearerToken)) {
+  parent: vault
+  name: 'X--BearerToken'
+  properties: { value: xBearerToken }
+}
 resource vaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: vault
   name: guid(vault.id, identity.id, 'secrets')
@@ -146,7 +154,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           image: image
           args: [ 'web' ]
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: concat(settings, [ { name: 'Auth__AllowedEmails', value: allowedEmails } ])
+          env: concat(settings, [ { name: 'Auth__AdminEmail', value: adminEmail } ])
         }
       ]
     }

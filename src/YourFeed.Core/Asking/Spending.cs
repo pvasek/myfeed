@@ -9,7 +9,7 @@ public static class Prices
     private static readonly Dictionary<string, (decimal Input, decimal Output)> PerMillion = new()
     {
         ["claude-haiku-5-5"] = (0.10m, 0.50m),
-        ["claude-sonnet-5-5"] = (2, 10),
+        ["claude-sonnet-5-6"] = (2, 10),
         ["claude-opus-5-5"] = (4, 20),
         ["claude-fable-5-2"] = (8, 40),
     };

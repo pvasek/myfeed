@@ -13,6 +13,8 @@ public static class Protection
         headers.ContentSecurityPolicy = Policy;
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "no-referrer";
+        // Otherwise a browser may show its kept copy of a page to someone who was removed. Pictures say otherwise themselves.
+        headers.CacheControl = "no-cache";
 
         if (!IsRead(context.Request.Method) && !IsSameOrigin(context.Request))
         {

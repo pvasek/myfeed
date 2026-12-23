@@ -10,12 +10,18 @@ public sealed partial class SuggestionDesk(IDocumentStore store, TimeProvider cl
 
     public static bool IsHandle(string text) => Handle().IsMatch(text) && !NotHandles.Contains(text.ToLowerInvariant());
 
+    /// <summary>The handles in a text, each once, and the words that aren't any. Quotes around them come from spreadsheets.</summary>
+    public static (IReadOnlyList<string> Handles, IReadOnlyList<string> Others) Read(string text)
+    {
+        var words = Separators().Split(text).Select(w => w.Trim('\'', '"', '‘', '’', '“', '”')).Where(w => w != "")
+            .Select(w => ProfileLink().Match(w) is { Success: true } link ? link.Groups[1].Value : w.TrimStart('@')).ToLookup(IsHandle);
+        return ([.. words[true].DistinctBy(Person.IdFor)], [.. words[false]]);
+    }
+
     /// <summary>Adds a person for every handle in a text: plain, with an at sign, or as a link. Returns the new ones.</summary>
     public async Task<IReadOnlyList<Person>> AddHandlesAsync(string text, CancellationToken ct = default)
     {
-        var people = Separators().Split(text)
-            .Select(word => ProfileLink().Match(word) is { Success: true } link ? link.Groups[1].Value : word.TrimStart('@'))
-            .Where(IsHandle).Select(h => new Person(Person.IdFor(h), h, h)).DistinctBy(p => p.Id).ToList();
+        var people = Read(text).Handles.Select(h => new Person(Person.IdFor(h), h, h)).ToList();
         IReadOnlyList<Person> added = [];
         await store.UpdateAsync<PeopleList>(Documents.People, current =>
         {

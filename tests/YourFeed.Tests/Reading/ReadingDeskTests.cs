@@ -51,6 +51,92 @@ public sealed class ReadingDeskTests : IDisposable
         return page;
     }
 
+    // ---- Read stories
+
+    private static string Read(IEnumerable<TileView> tiles) => string.Join(" ", tiles.Where(t => t.IsRead).Select(t => t.Tile.StoryId));
+
+    [Fact]
+    public async Task An_opened_story_is_read_and_keeps_its_place()
+    {
+        await Edition(6, 0, "a", "b", "c");
+        Go(7);
+        Assert.Equal("", Read((await Open()).Tiles));
+        await Desk.OpenedAsync("b");
+        var page = await Open();
+        Assert.Equal(("a b c", "b"), (Shape(page), Read(page.Tiles)));
+    }
+
+    [Fact]
+    public async Task A_read_story_that_gains_something_is_unread_until_it_is_opened_again()
+    {
+        await Edition(6, 0, "a", "b");
+        Go(7);
+        await Desk.OpenedAsync("a");
+        await Desk.OpenedAsync("b");
+        await Edition(12, 0, "a+");
+        Assert.Equal("b", Read((await Desk.FrontAsync()).Tiles));
+        await Desk.OpenedAsync("a");
+        Assert.Equal("a b", Read((await Desk.FrontAsync()).Tiles.OrderBy(t => t.Tile.StoryId)));
+    }
+
+    [Fact]
+    public async Task What_was_read_is_marked_on_past_days_and_among_the_saved_too()
+    {
+        await Edition(6, 0, "a", "b");
+        Go(7);
+        foreach (var id in new[] { "a", "b" }) await Desk.SaveAsync(id);
+        await Desk.OpenedAsync("a");
+        Go(7, 3);
+        Assert.Equal("a", Read((await Desk.DayAsync(new DateOnly(2026, 11, 28))).Tiles));
+        Assert.Equal(["a"], (await Desk.SavedAsync()).Where(s => s.IsRead).Select(s => s.Story.Id));
+    }
+
+    [Fact]
+    public async Task Saving_a_story_or_moving_past_it_does_not_mark_it_read()
+    {
+        await Edition(6, 0, "a");
+        Go(7);
+        await Desk.SaveAsync("a");
+        await Desk.MarkReadAsync(At(6));
+        await Desk.UndoAsync();
+        Assert.Equal("", Read((await Desk.FrontAsync()).Tiles));
+    }
+
+    [Fact]
+    public async Task Opening_the_old_version_while_an_edition_is_being_built_does_not_read_the_new_one()
+    {
+        await Edition(6, 0, "a");
+        await Edition(12, 0, "a+");
+        var story = (await _store.ReadAsync<Story>(Documents.Story("a")))!.Value;
+        await _store.UpdateAsync<Story>(Documents.Story("a"), s => s! with { Updated = At(6) }); // Built at 12, but not written yet.
+        Go(12, minute: 5);
+        await Desk.OpenedAsync("a");
+        await _store.UpdateAsync<Story>(Documents.Story("a"), s => story);
+        Assert.Equal("", Read((await Desk.FrontAsync()).Tiles));
+    }
+
+    [Fact]
+    public async Task An_old_story_opened_lately_stays_read_when_another_is_opened()
+    {
+        await Edition(6, 0, "a", "b");
+        Go(7, 91);
+        await Desk.SaveAsync("a");
+        await Desk.OpenedAsync("a");
+        await Desk.OpenedAsync("b");
+        Assert.True((await Desk.SavedAsync()).Single().IsRead);
+    }
+
+    [Fact]
+    public async Task What_was_read_is_forgotten_after_ninety_days()
+    {
+        await Edition(6, 0, "a", "b");
+        Go(7);
+        await Desk.OpenedAsync("a");
+        Go(7, 91);
+        await Desk.OpenedAsync("b");
+        Assert.Equal(["b"], (await _store.ReadAsync<ReaderState>(Documents.ReaderState))!.Value.Read.Keys);
+    }
+
     // ---- Since the last visit
 
     [Fact]
@@ -383,7 +469,7 @@ public sealed class ReadingDeskTests : IDisposable
         Go(8); await Desk.SaveAsync("b");
         Go(8, 200);
 
-        Assert.Equal(["b", "a"], (await Desk.SavedAsync()).Select(s => s.Id));
+        Assert.Equal(["b", "a"], (await Desk.SavedAsync()).Select(s => s.Story.Id));
         Assert.Equal(2, (await Desk.FrontAsync()).Saved);
     }
 
@@ -394,7 +480,7 @@ public sealed class ReadingDeskTests : IDisposable
         await Desk.SaveAsync("a"); await Desk.SaveAsync("a"); await Desk.SaveAsync("b");
         await Desk.UnsaveAsync("a");
 
-        Assert.Equal(["b"], (await Desk.SavedAsync()).Select(s => s.Id));
+        Assert.Equal(["b"], (await Desk.SavedAsync()).Select(s => s.Story.Id));
         Assert.True((await Desk.StoryAsync("b"))!.IsSaved);
         Assert.False((await Desk.StoryAsync("a"))!.IsSaved);
     }
@@ -413,7 +499,7 @@ public sealed class ReadingDeskTests : IDisposable
         Go(7); await Desk.SaveAsync("a");
         Go(8); await Desk.SaveAsync("b");
         Go(9); await Desk.SaveAsync("a");
-        Assert.Equal(["b", "a"], (await Desk.SavedAsync()).Select(s => s.Id));
+        Assert.Equal(["b", "a"], (await Desk.SavedAsync()).Select(s => s.Story.Id));
     }
 
     // ---- Left out

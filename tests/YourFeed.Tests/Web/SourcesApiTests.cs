@@ -159,7 +159,37 @@ public sealed class SourcesApiTests : IDisposable
         Assert.True((await Page()).GetProperty("nitter").GetBoolean());
     }
 
+    [Fact]
+    public async Task The_people_on_x_and_what_they_may_cost_are_settings()
+    {
+        var x = (await Page()).GetProperty("x");
+        Assert.Equal((0, false), (x.GetProperty("handles").GetArrayLength(), x.GetProperty("hasToken").GetBoolean()));
+
+        var (_, answer) = await Send("POST", "/api/sources/x", new { text = "@one two what?" });
+        Assert.Equal("what?", answer!.Value.GetProperty("ignored")[0].GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await Send("PUT", "/api/sources/x/limit", new { value = 7.5 })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send("PUT", "/api/sources/x/per-day", new { value = 8 })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send("PUT", "/api/sources/x/limit", new { value = -1 })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send("PUT", "/api/sources/x/per-day", new { value = 4 })).Status);
+
+        var page = await Page();
+        x = page.GetProperty("x");
+        Assert.Equal((2, 7.5m, 8), (x.GetProperty("handles").GetArrayLength(), x.GetProperty("monthlyLimit").GetDecimal(), x.GetProperty("perDay").GetInt32()));
+        Assert.Equal((2, 0), (page.GetProperty("people").GetArrayLength(), page.GetProperty("queued").GetInt32()));
+    }
+
+    [Fact]
+    public async Task The_page_tells_that_there_is_a_token_but_never_shows_it()
+    {
+        _app.Settings["X:BearerToken"] = "very-secret";
+        var text = await Client().GetStringAsync("/api/sources");
+        Assert.Contains("\"hasToken\":true", text);
+        Assert.DoesNotContain("very-secret", text);
+    }
+
     [Theory]
+    [InlineData("POST", "/api/sources/x")]
+    [InlineData("PUT", "/api/sources/x/limit")]
     [InlineData("POST", "/api/sources/preview")]
     [InlineData("POST", "/api/sources/channels")]
     [InlineData("PUT", "/api/sources/channels/x")]

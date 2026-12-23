@@ -134,7 +134,7 @@ A newspaper-style front page. Claude leaves out what isn't worth my time, groups
 
 ## Out of Scope
 
-- The long explainer with sections, diagrams and key numbers. It was designed, then dropped for a short summary.
+- The long explainer with sections, diagrams and key numbers. It was designed, then dropped for a short summary. (Changed on 2026-12-22: it is back as the full summary, written when a story is opened, together with its own short version. Editions and full summaries use Sonnet 5.6. See the reading spec.)
 - Learning from what I open or save (PRD 4). Events are recorded here but not used yet.
 - Boost and Mute controls (PRD 4). The edition accepts weights, all normal for now.
 - Edition schedules other than the default slots. The "every morning" and "weekly" choices in the design are dropped.

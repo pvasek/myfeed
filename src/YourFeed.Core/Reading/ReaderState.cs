@@ -23,6 +23,14 @@ public sealed record ReaderState
     /// <summary>1 for more like this, -1 for less.</summary>
     public IReadOnlyDictionary<string, int> Feedback { get; init; } = new Dictionary<string, int>();
 
+    /// <summary>The stories that were opened, each in the version that was seen.</summary>
+    public IReadOnlyDictionary<string, Opening> Read { get; init; } = new Dictionary<string, Opening>();
+
+    public sealed record Opening(DateTimeOffset Version, DateTimeOffset At);
+
+    /// <summary>A story that gained something after it was opened is not read.</summary>
+    public bool HasRead(string storyId, DateTimeOffset version) => Read.TryGetValue(storyId, out var opening) && opening.Version >= version;
+
     public sealed record BeforeMark(DateTimeOffset? Boundary);
 
     private static readonly TimeSpan VisitEndsAfter = TimeSpan.FromHours(4);

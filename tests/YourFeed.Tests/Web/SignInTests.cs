@@ -11,14 +11,13 @@ public sealed class SignInTests : IDisposable
     public SignInTests()
     {
         _app.Settings["Auth:Bypass"] = "false";
-        _app.Settings["Auth:AllowedEmails"] = "reader@example.com, second@example.com";
+        _app.Settings["Auth:AdminEmail"] = "reader@example.com";
     }
 
     [Theory]
     [InlineData("reader@example.com")]
     [InlineData("READER@Example.com")]
-    [InlineData("second@example.com")]
-    public async Task An_allowed_address_gets_in(string email) =>
+    public async Task The_administrator_gets_in(string email) =>
         Assert.Equal(HttpStatusCode.OK, await StatusFor(Identity(email)));
 
     [Fact]
@@ -80,9 +79,10 @@ public sealed class SignInTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData(" , ,")]
-    public async Task An_empty_allowlist_refuses_everyone(string allowed)
+    [InlineData("reader@example.com, second@example.com")]
+    public async Task A_missing_or_unclear_administrator_refuses_everyone(string administrator)
     {
-        _app.Settings["Auth:AllowedEmails"] = allowed;
+        _app.Settings["Auth:AdminEmail"] = administrator;
         Assert.Equal(HttpStatusCode.Forbidden, await StatusFor(Identity("reader@example.com")));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusFor(Identity("")));
     }

@@ -1,26 +1,34 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { send, useApi, useChange } from './api';
-import { Link } from './router';
-import { plural, shortDay } from './text';
+import { Summary } from './Explainer';
+import { useOpened } from './opened';
+import { cameFrom, Link } from './router';
+import { dayName, dayOf, plural, shortDay } from './text';
 import { rememberOpened } from './Tile';
 import type { StoryData } from './types';
 
-const Back = () => <Link href="/" className="back">← Back to the front page</Link>;
+/** Leads to the list that the story was opened from. */
+function Back() {
+  const from = cameFrom();
+  const day = dayOf(from);
+  const [href, name] = day ? [from, dayName(day)] : from === '/saved' ? [from, 'saved stories'] : ['/', 'the front page'];
+  return <div className="backbar"><Link href={href}>← Back to {name}</Link></div>;
+}
 
 export function StoryPage({ id, onChange }: { id: string; onChange: () => void }) {
   const { data: story, error, missing } = useApi<StoryData>(`/api/stories/${id}`);
+  const { open } = useOpened();
   const exists = story !== undefined;
   useEffect(() => {
     if (!exists) return;
     rememberOpened(id);
-    send('POST', `/api/stories/${id}/open`).catch(() => {});
-  }, [id, exists]);
+    open(id);
+  }, [id, exists, open]);
 
   if (missing) return <main className="story"><Back /><p className="notice">There is no such story.</p></main>;
   if (error) return <main className="story"><Back /><p role="alert" className="notice warn">This page could not be loaded. {error}</p></main>;
   if (!story) return <main className="story"><Back /></main>;
 
-  const only = story.sources.length === 1 ? story.sources[0] : undefined;
   return (
     <main className="story">
       <Back />
@@ -37,14 +45,7 @@ export function StoryPage({ id, onChange }: { id: string; onChange: () => void }
       {story.image && <img className="wide" src={`/images/${story.image}.jpg`} alt="" />}
       <div className="columns">
         <article>
-          <div className="short">
-            <span className="label">In short</span>
-            {story.summary
-              ? <p>{story.summary}</p>
-              : <><p>{story.sources[0]?.excerpt}</p><small className="meta">There is no summary yet. This is the start of the first source.</small></>}
-            {story.summary && story.fromExcerpts && <small className="meta">Written from excerpts: only excerpts of the sources were available.</small>}
-          </div>
-          {only?.link && <a className="btn primary big" href={only.link} target="_blank" rel="noreferrer">Read at {only.outlet || 'the source'} ↗</a>}
+          <Summary story={story} />
           <Ask id={id} />
         </article>
         <aside aria-label="Sources" className="sources">

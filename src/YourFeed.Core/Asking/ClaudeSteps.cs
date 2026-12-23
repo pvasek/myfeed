@@ -12,8 +12,9 @@ public sealed class ClaudeSteps(IClaudeApi api, IDocumentStore store, TimeProvid
     public static readonly IReadOnlyDictionary<string, (string Model, bool Thinking, int MaxTokens)> Defaults = new Dictionary<string, (string, bool, int)>
     {
         [Step.Screen] = ("claude-haiku-5-5", false, 1000),
-        [Step.Edition] = ("claude-opus-5-5", true, 32000),
+        [Step.Edition] = ("claude-sonnet-5-6", true, 32000),
         [Step.Summary] = ("claude-haiku-5-5", false, 2000),
+        [Step.Explain] = ("claude-sonnet-5-6", true, 16000),
         [Step.Site] = ("claude-haiku-5-5", false, 2000),
         [Step.Resolve] = ("claude-opus-5-5", true, 8000),
         [Step.Learn] = ("claude-haiku-5-5", false, 4000),
@@ -103,6 +104,7 @@ public sealed class ClaudeSteps(IClaudeApi api, IDocumentStore store, TimeProvid
         {
             ClaudeStop.Refused => throw new ClaudeFailedException("Claude declined to answer."),
             ClaudeStop.CutOff => throw new ClaudeFailedException("Claude's answer was cut off."),
+            ClaudeStop.WrongShape => throw new ClaudeFailedException("Claude's answer did not have the right shape."),
             _ => reply,
         };
     }

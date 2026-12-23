@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { go, Link, usePath } from './router';
-import { dayName, isDay } from './text';
-import type { DayInMenu, FrontData } from './types';
+import { cameFrom, go, Link, usePath } from './router';
+import { dayName, dayOf, isDay } from './text';
+import type { DayInMenu, FrontData, Me } from './types';
 
-export function Header({ front }: { front?: FrontData }) {
+export function Header({ front, me }: { front?: FrontData; me?: Me }) {
   const path = usePath();
   const nav = [['/', 'Today'], ['/sources', 'Sources'], ['/saved', 'Saved']] as const;
   return (
     <header className="top">
       <div className="inner">
-        <Link href="/" className="wordmark" aria-label="Your feed">Your feed<i>.</i></Link>
+        <Link href="/" className="logo" aria-label="Your feed" title="Your feed"><img src="/favicon.svg" alt="" width="34" height="34" /></Link>
         <nav aria-label="Main">
           {nav.map(([href, label]) => (
             <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
@@ -17,13 +17,17 @@ export function Header({ front }: { front?: FrontData }) {
             </Link>
           ))}
         </nav>
-        <DateMenu days={front?.days ?? []} stories={front?.tiles.length} path={path} />
+        <div className="tools">
+          <DateMenu days={front?.days ?? []} stories={front?.tiles.length} path={path} />
+          <Account me={me} />
+        </div>
       </div>
     </header>
   );
 }
 
-function DateMenu({ days, stories, path }: { days: DayInMenu[]; stories?: number; path: string }) {
+/** A menu that closes with Escape and with a press anywhere else. */
+function useMenu() {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -37,13 +41,35 @@ function DateMenu({ days, stories, path }: { days: DayInMenu[]; stories?: number
       document.removeEventListener('mousedown', click);
     };
   }, [isOpen]);
+  return { isOpen, setOpen, box };
+}
 
-  const day = path.startsWith('/day/') ? path.slice(5) : null;
+function Account({ me }: { me?: Me }) {
+  const { isOpen, setOpen, box } = useMenu();
+  return (
+    <div ref={box}>
+      <button type="button" className="accountbtn" aria-label="Account" aria-haspopup="menu" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20.5c1.2-4 4.2-6 8-6s6.8 2 8 6" /></svg>
+      </button>
+      {isOpen && me && (
+        <div role="menu" aria-label="Account" className="menu">
+          {me.email && <p>{me.email}</p>}
+          {me.isAdministrator && <Link href="/access" role="menuitem" onClick={() => setOpen(false)}>Who has access</Link>}
+          {me.isSignedIn ? <a href="/.auth/logout" role="menuitem">Sign out</a> : <p>Sign-in is off on this computer.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DateMenu({ days, stories, path }: { days: DayInMenu[]; stories?: number; path: string }) {
+  const { isOpen, setOpen, box } = useMenu();
+  const day = dayOf(path.startsWith('/story/') ? cameFrom() : path);
   const pick = (to: string) => { setOpen(false); go(to); };
   return (
-    <div className="dates" ref={box}>
+    <div ref={box}>
       <button type="button" className="datebtn" aria-haspopup="menu" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
-        {day && isDay(day) ? dayName(day) : 'Since your last visit'}
+        {day ? dayName(day) : 'Since your last visit'}
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {isOpen && (

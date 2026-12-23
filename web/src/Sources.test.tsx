@@ -11,7 +11,7 @@ const suggestion = (id: string, more: object = {}) => ({
   id, handle: 'one', kind: 'Feed', address: `https://${id}.example/feed`, title: `Found ${id}`, evidence: 'The feed of the site you gave.', isStrong: true,
   lastPost: '2026-11-20T10:00:00Z', isActive: true, isMirror: false, ...more,
 });
-const sources = (more: object = {}) => ({ people: [], others: [], suggestions: [], queued: 0, nitter: false, covered: 0, notCovered: 0, canUndoArchive: false, ...more });
+const sources = (more: object = {}) => ({ people: [], others: [], suggestions: [], queued: 0, nitter: false, x: { handles: [], monthlyLimit: 20, perDay: 10, spent: 0, hasToken: true }, covered: 0, notCovered: 0, canUndoArchive: false, ...more });
 
 const show = (more: object = {}, answers: object = {}) => open('/sources', { '/api/front': front([]), '/api/sources': sources(more), ...answers });
 const region = (name: RegExp) => screen.findByRole('region', { name });
@@ -186,6 +186,49 @@ describe('suggestions', () => {
     const { server } = show({ people: [person('two')], notCovered: 1 }, { 'POST /api/sources/people/two/resolve': { found: 0 } });
     await userEvent.click(within(await region(/People/)).getByRole('button', { name: 'Look for Person two' }));
     expect(server.sent[0]!.url).toBe('/api/sources/people/two/resolve');
+  });
+});
+
+describe('Read on X', () => {
+  const x = { handles: ['one', 'two'], monthlyLimit: 20, perDay: 10, spent: 1.5, hasToken: true };
+
+  test('are listed with what they cost, and the list can be changed', async () => {
+    const { server } = show({ x });
+    const box = await region(/Read on X/);
+    const list = within(box).getByLabelText('Handles') as HTMLTextAreaElement;
+    expect(list.value).toBe('@one\n@two');
+    expect(box.textContent).toMatch(/\$1\.50 spent/);
+    expect(box.textContent).not.toMatch(/not set|limit is reached/);
+    await userEvent.type(list, '{enter}@three');
+    await userEvent.click(within(box).getByRole('button', { name: 'Save' }));
+    expect(server.sent[0]).toEqual({ method: 'POST', url: '/api/sources/x', body: { text: '@one\n@two\n@three' } });
+  });
+
+  test('words that are no handles are named, also after the page is read again', async () => {
+    show({ x }, { 'POST /api/sources/x': { ignored: ['what?'] } });
+    const box = await region(/Read on X/);
+    await userEvent.click(within(box).getByRole('button', { name: 'Save' }));
+    expect((await within(box).findByRole('alert')).textContent).toContain('what?');
+  });
+
+  test('the limits can be changed', async () => {
+    const { server } = show({ x });
+    const limit = within(await region(/Read on X/)).getByLabelText(/Monthly limit/);
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '5{enter}');
+    expect(server.sent[0]).toEqual({ method: 'PUT', url: '/api/sources/x/limit', body: { value: 5 } });
+  });
+
+  test('a missing token and a reached limit are said', async () => {
+    show({ x: { ...x, spent: 19.99, hasToken: false } });
+    const box = await region(/Read on X/);
+    expect(box.textContent).toMatch(/not set/);
+    expect(box.textContent).toMatch(/limit is reached/);
+  });
+
+  test('someone read on X has no buttons that only stored sources have', async () => {
+    show({ people: [person('one', [channel('a', { kind: 'X' })])], covered: 1 });
+    expect(within(await region(/^People$/)).queryByRole('button', { name: 'Remove Channel a' })).toBeNull();
   });
 });
 

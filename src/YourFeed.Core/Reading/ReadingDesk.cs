@@ -10,7 +10,10 @@ public sealed record FrontPage(
     IReadOnlyList<TileView> Tiles, IReadOnlyList<LeftOutView> LeftOut, DateTimeOffset? Newest, bool CanUndo, int Saved, IReadOnlyList<DayInMenu> Days);
 
 /// <param name="IsUpdated">The reader has seen the story before, and it has gained something since.</param>
-public sealed record TileView(Tile Tile, bool IsUpdated);
+/// <param name="IsRead">The reader has opened the story as it is here.</param>
+public sealed record TileView(Tile Tile, bool IsUpdated, bool IsRead);
+
+public sealed record SavedView(Story Story, bool IsRead);
 
 public sealed record LeftOutView(LeftOutItem Item, bool IsKept);
 
@@ -32,6 +35,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
 {
     private static readonly TimeSpan ShownAtMost = TimeSpan.FromDays(14);
     private static readonly TimeSpan ShownAtFirst = TimeSpan.FromDays(7);
+    private static readonly TimeSpan RemembersReadFor = TimeSpan.FromDays(90);
     private const int DaysInMenu = 7;
     private const int PlacesPerMention = 3;
 
@@ -45,7 +49,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         var days = Enumerable.Range(0, DaysInMenu).Select(back => local.DayOf(now).AddDays(-back)).Select(day => new DayInMenu(
             day, editions.Where(e => local.DayOf(e.Slot) == day).SelectMany(e => e.Tiles).Select(t => t.StoryId).Distinct().Count()));
         var mentions = (await store.ReadAsync<StoryMentions>(Documents.Mentions, ct))?.Value ?? StoryMentions.Empty;
-        return new FrontPage(Merge(window, mentions),
+        return new FrontPage(Merge(window, mentions, state),
             [.. window.SelectMany(e => e.LeftOut).Select(i => new LeftOutView(i, state.Kept.ContainsKey(i.ItemId)))],
             editions.Count == 0 ? null : editions[0].Slot, state.Undo is not null, state.Saved.Count, [.. days]);
     }
@@ -74,7 +78,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         var items = (await new ItemLog(store).ReadAsync(day.AddDays(-1), day.AddDays(8), ct))
             .Where(i => local.DayOf(i.Published) == day).OrderByDescending(i => i.Published)
             .Select(i => new DayItem(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), i.Published, placed.Items.GetValueOrDefault(i.Id)?.StoryId));
-        return new DayPage(day, [.. Merge(editions, StoryMentions.Empty).Select(t => t with { IsUpdated = false })], [.. items]);
+        return new DayPage(day, [.. Merge(editions, StoryMentions.Empty, await StateAsync(ct)).Select(t => t with { IsUpdated = false })], [.. items]);
     }
 
     public async Task<StoryPage?> StoryAsync(string id, CancellationToken ct = default)
@@ -114,8 +118,12 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
 
     public async Task OpenedAsync(string id, CancellationToken ct = default)
     {
-        if (!await ExistsAsync(id, ct)) return;
-        await ChangeAsync(s => s, ct);
+        if (!IsId(id) || (await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value is not { } story) return;
+        var now = clock.GetUtcNow();
+        await ChangeAsync(s => s with
+        {
+            Read = new Dictionary<string, ReaderState.Opening>(s.Read.Where(r => r.Value.At > now - RemembersReadFor)) { [id] = new(story.Updated, now) },
+        }, ct);
         await RecordAsync("open", id, ct);
     }
 
@@ -135,11 +143,12 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         await RecordAsync("unsave", id, ct);
     }
 
-    public async Task<IReadOnlyList<Story>> SavedAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<SavedView>> SavedAsync(CancellationToken ct = default)
     {
-        var stories = new List<Story>();
-        foreach (var (id, _) in (await StateAsync(ct)).Saved.OrderByDescending(s => s.Value))
-            if ((await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value is { } story) stories.Add(story);
+        var stories = new List<SavedView>();
+        var state = await StateAsync(ct);
+        foreach (var (id, _) in state.Saved.OrderByDescending(s => s.Value))
+            if ((await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value is { } story) stories.Add(new SavedView(story, state.HasRead(id, story.Updated)));
         return stories;
     }
 
@@ -160,14 +169,14 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
     /// Each story once, in its newest version. The first stories of every edition come before the second ones,
     /// so a busy day doesn't bury what mattered the day before. Each digest that points to a story moves it up.
     /// </summary>
-    private static List<TileView> Merge(IReadOnlyList<Edition> newestFirst, StoryMentions mentions)
+    private static List<TileView> Merge(IReadOnlyList<Edition> newestFirst, StoryMentions mentions, ReaderState state)
     {
         int Mentions(Tile t) => mentions.Stories.GetValueOrDefault(t.StoryId);
-        var all = newestFirst.SelectMany(e => e.Tiles.Select((tile, position) => (tile, position))).ToList();
+        var all = newestFirst.SelectMany(e => e.Tiles.Select((tile, position) => (tile, position, e.Built))).ToList();
         var firstSeenHere = all.Where(t => !t.tile.Updated).Select(t => t.tile.StoryId).ToHashSet();
         return [.. all.DistinctBy(t => t.tile.StoryId)
             .OrderByDescending(t => t.tile.NeedsAction).ThenBy(t => Math.Max(0, t.position - PlacesPerMention * Mentions(t.tile))).ThenByDescending(t => Mentions(t.tile)) // keeps newer before older otherwise
-            .Select(t => new TileView(t.tile, !firstSeenHere.Contains(t.tile.StoryId)))];
+            .Select(t => new TileView(t.tile, !firstSeenHere.Contains(t.tile.StoryId), state.HasRead(t.tile.StoryId, t.Built)))];
     }
 
     private async Task<IReadOnlyList<Edition>> EditionsAsync(Func<DateTimeOffset, bool> wanted, CancellationToken ct)

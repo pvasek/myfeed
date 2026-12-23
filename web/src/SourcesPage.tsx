@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ask, send, useApi, useChange } from './api';
-import { day, plural } from './text';
-import { ClaudeSettings, LearnedList, Length, Renaming, Topics, type TuningData } from './Tuning';
+import { day, dollars, plural } from './text';
+import { ClaudeSettings, LearnedList, Length, NumberBox, Renaming, Topics, type TuningData } from './Tuning';
 import { WeightButtons, type Weight } from './WeightButtons';
 
 type Channel = {
@@ -14,7 +14,8 @@ type Suggestion = {
   id: string; handle: string; kind: string; address: string; title: string; evidence: string; isStrong: boolean;
   lastPost: string | null; isActive: boolean; isMirror: boolean; replaces?: string | null;
 };
-type Sources = { people: Person[]; others: Channel[]; suggestions: Suggestion[]; queued: number; nitter: boolean; covered: number; notCovered: number; canUndoArchive: boolean };
+type OnX = { handles: string[]; monthlyLimit: number; perDay: number; spent: number; hasToken: boolean };
+type Sources = { people: Person[]; others: Channel[]; suggestions: Suggestion[]; queued: number; nitter: boolean; x: OnX; covered: number; notCovered: number; canUndoArchive: boolean };
 type Change = (work: () => Promise<unknown>) => Promise<void>;
 
 export function SourcesPage() {
@@ -35,6 +36,7 @@ export function SourcesPage() {
           <Health data={data} change={doing} />
           <People people={data.people} covered={data.covered} notCovered={data.notCovered} change={doing} />
           <Others channels={data.others} change={doing} />
+          <ReadX x={data.x} change={doing} />
           <Nitter on={data.nitter} notCovered={data.notCovered} change={doing} />
           {tuning.data && (
             <>
@@ -57,7 +59,7 @@ const kinds = [
   { label: 'Site without a feed', kind: 'Site', hint: 'A page that lists articles. New links on it become items, once a day.' },
   { label: 'Bluesky', kind: 'Bluesky', hint: 'A handle such as name.bsky.social, or a link to the profile.' },
   { label: 'Mastodon', kind: 'Mastodon', hint: 'An address such as @name@mastodon.social, or a link to the profile.' },
-  { label: 'X handles', kind: 'X', hint: 'One or many. Each person is looked for on other networks and sites, and you decide. Nothing is read from X.' },
+  { label: 'X handles', kind: 'X', hint: 'One or many. Each person is looked for on other networks and sites, and you decide. To read someone on X itself, use “Read on X” below.' },
 ] as const;
 
 type Found = { address: string; title: string; isFollowed: boolean; latest: { title: string; published: string | null }[] };
@@ -173,7 +175,8 @@ const groups = [
 function Health({ data, change }: { data: Sources; change: Change }) {
   const channels = [...data.people.flatMap((p) => p.channels), ...data.others].filter((c) => c.state === 'Active');
   const of = (group: string) => channels.filter((c) => c.group === group).length;
-  const dead = of('Silent') + of('Broken');
+  // Read on X are taken off their list instead.
+  const dead = channels.filter((c) => c.kind !== 'X' && ['Silent', 'Broken'].includes(c.group)).length;
   if (channels.length === 0 && !data.canUndoArchive) return null;
   return (
     <section aria-label="Health" className="panel">
@@ -243,7 +246,7 @@ function ChannelRow({ channel: c, change }: { channel: Channel; change: Change }
         {c.isUnusuallySilent && <span className="chip warn">Unusually silent</span>}
         {c.failures > 0 && <span className="chip warn">{c.lastError}</span>}
       </span>
-      <span className="buttons">
+      {c.kind !== 'X' && <span className="buttons">
         {c.suggested && c.suggested !== c.weight && (
           <button type="button" className="btn small" aria-label={`${c.suggested} ${c.title} as suggested`} onClick={() => weigh(c.suggested)}>Suggested: {c.suggested}</button>
         )}
@@ -255,8 +258,34 @@ function ChannelRow({ channel: c, change }: { channel: Channel; change: Change }
         )}
         <button type="button" className="btn small" aria-label={`Rename ${c.title}`} onClick={() => setName(c.title)}>Rename</button>
         <button type="button" className="btn small" aria-label={`Remove ${c.title}`} onClick={() => change(() => send('DELETE', `/api/sources/channels/${c.id}`))}>Remove</button>
-      </span>
+      </span>}
     </div>
+  );
+}
+
+// ---- X
+
+function ReadX({ x, change }: { x: OnX; change: Change }) {
+  const [typed, setTyped] = useState(x.handles.map((h) => '@' + h).join('\n'));
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void change(async () => setIgnored((await ask<{ ignored: string[] }>('/api/sources/x', { text: typed })).ignored));
+  };
+  return (
+    <section aria-label="Read on X" className="panel">
+      <h2>Read on X <span className="meta">{x.handles.length}</span></h2>
+      {!x.hasToken && <p className="notice warn">Nothing is read from X, because X:BearerToken is not set.</p>}
+      {x.handles.length > 0 && x.spent + 0.025 > x.monthlyLimit && <p className="notice warn">This month’s limit is reached. Reading goes on next month, or when you raise it.</p>}
+      <form onSubmit={save} className="addform">
+        <label>Handles<textarea rows={8} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+        <button type="submit" className="btn primary">Save</button>
+      </form>
+      {ignored.length > 0 && <p role="alert" className="notice warn">Not handles, so left out: {ignored.join(', ')}</p>}
+      <NumberBox key={`limit-${x.monthlyLimit}`} label="Monthly limit in dollars" value={x.monthlyLimit} onDone={(value) => change(() => send('PUT', '/api/sources/x/limit', { value }))} />
+      <NumberBox key={`day-${x.perDay}`} label="At most this many posts of one person a day (5 or more)" value={x.perDay} onDone={(value) => change(() => send('PUT', '/api/sources/x/per-day', { value }))} />
+      <p className="hint">About {dollars(x.spent)} spent this month. X charges half a cent for every post and, once, a cent for every new person. Replies and reposts are not read.</p>
+    </section>
   );
 }
 

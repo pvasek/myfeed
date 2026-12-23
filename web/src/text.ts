@@ -3,6 +3,8 @@ export const dollars = (n: number) => `$${n.toFixed(2)}`;
 export const dayName = (date: string) =>
   new Date(date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 export const isDay = (date: string) => /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date));
+/** The day a path like /day/2026-11-26 shows. */
+export const dayOf = (path: string) => (path.startsWith('/day/') && isDay(path.slice(5)) ? path.slice(5) : null);
 export const time = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 export const shortDay = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 export const moment = (at: string) =>

@@ -28,6 +28,9 @@ public static partial class PlainText
         return text[..end].TrimEnd(' ', ',', ';', ':', '.') + "…";
     }
 
+    /// <summary>The text up to the end of its sentence number <paramref name="most"/>.</summary>
+    public static string FirstSentences(string text, int most) => string.Join(' ', SentenceEnd().Split(text).Take(most));
+
     /// <summary>An absolute HTTP or HTTPS address, or nothing.</summary>
     public static string? WebLink(string? link, Uri? relativeTo = null)
     {
@@ -39,4 +42,7 @@ public static partial class PlainText
 
     [GeneratedRegex(@"[\s ​\p{Cc}]+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"(?<=[.!?][""”’)]?)\s+(?=[""“‘(]?\p{Lu})")]
+    private static partial Regex SentenceEnd();
 }

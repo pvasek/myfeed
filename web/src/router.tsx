@@ -1,9 +1,12 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 export function go(path: string) {
-  window.history.pushState(null, '', path);
+  window.history.pushState({ from: window.location.pathname }, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
+
+/** The page of the app that led to this one. The browser keeps it with the page, also when it is loaded again. */
+export const cameFrom = () => (window.history.state as { from?: string } | null)?.from ?? '/';
 
 export function usePath() {
   const [path, setPath] = useState(window.location.pathname);

@@ -78,6 +78,7 @@ public sealed class ClaudeApi(string apiKey, string? baseUrl = null) : IClaudeAp
     {
         "refusal" => ClaudeStop.Refused,
         "max_tokens" or "model_context_window_exceeded" => ClaudeStop.CutOff,
+        "schema_enforcement_failed" => ClaudeStop.WrongShape,
         _ => ClaudeStop.End,
     };
 }

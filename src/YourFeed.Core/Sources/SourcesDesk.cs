@@ -37,6 +37,8 @@ public sealed class SourcesDesk(IDocumentStore store, TimeProvider clock)
             .Where(c => c.State != ChannelState.Removed)
             .Select(c => new ChannelView(c, health.Of(c.Id))).ToList();
 
+        var onX = ((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()).X.Handles.Select(Person.IdFor).ToHashSet();
+        channels.AddRange(people.Where(p => onX.Contains(p.Id)).Select(p => XChannel.For(p)).OfType<Channel>().Select(c => new ChannelView(c, health.Of(c.Id))));
         var byPerson = channels.Where(c => c.Channel.PersonId is not null).ToLookup(c => c.Channel.PersonId);
         return new SourcesPage(
             [.. people.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)

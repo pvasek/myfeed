@@ -15,7 +15,7 @@ public sealed class SpendingTests : IDisposable
     [Theory]
     [InlineData("claude-haiku-5-5", 100_000, 10_000, 0.015)]
     [InlineData("claude-haiku-5-5", 100_001, 10_000, 0.0750005)]
-    [InlineData("claude-sonnet-5-5", 1_000_000, 100_000, 3)]
+    [InlineData("claude-sonnet-5-6", 1_000_000, 100_000, 3)]
     [InlineData("claude-opus-5-5", 1_000_000, 100_000, 6)]
     public void A_call_costs_what_the_price_list_says(string model, long input, long output, double dollars) =>
         Assert.Equal((decimal)dollars, Prices.CostOf(model, new ClaudeUsage(input, output)));
@@ -39,6 +39,7 @@ public sealed class SpendingTests : IDisposable
     [Theory]
     [InlineData(ClaudeStop.Refused)]
     [InlineData(ClaudeStop.CutOff)]
+    [InlineData(ClaudeStop.WrongShape)]
     public async Task Calls_without_a_usable_answer_cost_too(ClaudeStop stop)
     {
         await _world.Collected("a");

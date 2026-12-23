@@ -9,7 +9,11 @@ public interface IWebFetcher
     Task<SourceResponse> FetchAsync(SourceRequest request, CancellationToken ct = default);
 }
 
-public sealed record SourceRequest(Uri Address, string? ETag = null, string? LastModified = null, string? Accept = null);
+public sealed record SourceRequest(Uri Address, string? ETag = null, string? LastModified = null, string? Accept = null)
+{
+    /// <summary>Proves to an API who is asking. Only ever sent to the address itself, not to where it redirects.</summary>
+    public string? Token { get; init; }
+}
 
 public sealed record SourceResponse(
     HttpStatusCode Status, byte[] Body, string? ContentType, Uri Address, string? ETag = null, string? LastModified = null,
@@ -21,6 +25,9 @@ public sealed record SourceResponse(
 /// <summary>A request without a usable answer. The message is written for the owner to read.</summary>
 public sealed class FetchException(string reason, Exception? inner = null) : Exception(reason, inner)
 {
+    /// <summary>What the site answered, when it answered.</summary>
+    public int? Status { get; init; }
+
     /// <summary>How long the site asked to be left alone, when it did.</summary>
     public TimeSpan? RetryAfter { get; init; }
 }

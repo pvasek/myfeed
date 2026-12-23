@@ -21,9 +21,10 @@ public sealed class Replay(IDocumentStore real, LocalTime local)
             .SelectMany(day => EditionStage.Slots.Select(slot => local.At(day, slot))).Append(local.At(to.AddDays(1), EditionStage.Slots[0])).ToList();
 
         var busy = moments.Zip(moments.Prepend(start)).Count(m => items.Any(i => i.Collected > m.Second && i.Collected <= m.First));
+        var editor = ClaudeSteps.Defaults[Step.Edition].Model;
         var cost = items.Count * Prices.CostOf("claude-haiku-5-5", new ClaudeUsage(1_200 + 8_000, 120 + 300))
-            + busy * Prices.CostOf("claude-opus-5-5", new ClaudeUsage(5_000, 5_000))
-            + items.Count * Prices.CostOf("claude-opus-5-5", new ClaudeUsage(200, 0));
+            + busy * Prices.CostOf(editor, new ClaudeUsage(5_000, 5_000))
+            + items.Count * Prices.CostOf(editor, new ClaudeUsage(200, 0));
         return new Plan(items, moments, cost);
     }
 

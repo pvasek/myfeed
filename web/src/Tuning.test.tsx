@@ -6,8 +6,8 @@ const channel = (id: string, more: object = {}) => ({
   id, kind: 'Feed', address: `https://${id}.example/feed`, title: `Channel ${id}`, state: 'Active', isMirror: false, isDigest: false, labels: [],
   lastPost: '2026-11-27T10:00:00Z', failures: 0, lastError: null, weight: null, received: 0, kept: 0, suggested: null, group: 'Recent', isUnusuallySilent: false, ...more,
 });
-const sources = (more: object = {}) => ({ people: [], others: [], suggestions: [], queued: 0, nitter: false, covered: 0, notCovered: 0, canUndoArchive: false, ...more });
-const costs = [{ model: 'claude-haiku-5-5', perMonth: 0.45 }, { model: 'claude-sonnet-5-5', perMonth: 9 }, { model: 'claude-opus-5-5', perMonth: 18 }];
+const sources = (more: object = {}) => ({ people: [], others: [], suggestions: [], queued: 0, nitter: false, x: { handles: [], monthlyLimit: 20, perDay: 10, spent: 0, hasToken: true }, covered: 0, notCovered: 0, canUndoArchive: false, ...more });
+const costs = [{ model: 'claude-haiku-5-5', perMonth: 0.45 }, { model: 'claude-sonnet-5-6', perMonth: 9 }, { model: 'claude-opus-5-5', perMonth: 18 }];
 const tuning = (more: object = {}) => ({
   topics: [], howMuch: 'Normal', perPerson: 5, learned: [], limit: 20, steps: [{ step: 'edition', model: 'claude-opus-5-5', costs }], ...more,
 });
@@ -160,10 +160,10 @@ describe('spending', () => {
   test('models are chosen with their expected cost', async () => {
     const { server } = show();
     const select = within(await region(/Claude/)).getByLabelText('Grouping and ranking') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Haiku 5.5, about $0.45 a month', 'Sonnet 5.5, about $9.00 a month', 'Opus 5.5, about $18.00 a month']);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Haiku 5.5, about $0.45 a month', 'Sonnet 5.6, about $9.00 a month', 'Opus 5.5, about $18.00 a month']);
     expect(select.value).toBe('claude-opus-5-5');
-    await userEvent.selectOptions(select, 'claude-sonnet-5-5');
-    expect(server.sent[0]).toEqual({ method: 'PUT', url: '/api/tuning/models/edition', body: { value: 'claude-sonnet-5-5' } });
+    await userEvent.selectOptions(select, 'claude-sonnet-5-6');
+    expect(server.sent[0]).toEqual({ method: 'PUT', url: '/api/tuning/models/edition', body: { value: 'claude-sonnet-5-6' } });
   });
 
   test('without enough use no cost is claimed', async () => {

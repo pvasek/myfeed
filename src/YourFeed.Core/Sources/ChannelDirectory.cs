@@ -2,7 +2,7 @@ using YourFeed.Storage;
 
 namespace YourFeed.Core.Sources;
 
-/// <summary>Names of channels, and whose they are. Nitter channels aren't stored, but follow from the people.</summary>
+/// <summary>Names of channels, and whose they are. Channels on X aren't stored, but follow from the people.</summary>
 public sealed class ChannelDirectory
 {
     private readonly Dictionary<string, (string Name, string Person)> _channels = [];
@@ -16,7 +16,7 @@ public sealed class ChannelDirectory
         foreach (var p in ((await store.ReadAsync<PeopleList>(Documents.People, ct))?.Value ?? PeopleList.Empty).People)
         {
             directory._people[p.Id] = p.Name;
-            if (NitterChannel.For(p) is { } c) directory._channels[c.Id] = (c.Title, p.Id);
+            foreach (var c in new[] { NitterChannel.For(p), XChannel.For(p) }.OfType<Channel>()) directory._channels[c.Id] = (c.Title, p.Id);
         }
         return directory;
     }
@@ -32,11 +32,16 @@ public sealed class ChannelDirectory
 
 public static class NitterChannel
 {
+    public static Channel? For(Person person) => XChannel.For(person, ChannelKind.Nitter);
+}
+
+public static class XChannel
+{
     /// <summary>Nothing for a person without a proper X handle. What a handle may contain is known, so it can't lead anywhere else.</summary>
-    public static Channel? For(Person person)
+    public static Channel? For(Person person, ChannelKind kind = ChannelKind.X)
     {
         if (person.XHandle is not { Length: > 0 and <= 15 } handle || !handle.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) return null;
         var address = "https://x.com/" + handle;
-        return new Channel(Channel.IdFor(ChannelKind.Nitter, address.ToLowerInvariant()), ChannelKind.Nitter, address, person.Name + " · X") { PersonId = person.Id };
+        return new Channel(Channel.IdFor(kind, address.ToLowerInvariant()), kind, address, person.Name + " · X") { PersonId = person.Id };
     }
 }

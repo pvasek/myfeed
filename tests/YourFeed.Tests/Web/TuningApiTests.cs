@@ -118,12 +118,12 @@ public sealed class TuningApiTests : IDisposable
     {
         Assert.Equal(HttpStatusCode.NoContent, await Send("PUT", "/api/tuning/limit", new { value = 12.5 }));
         Assert.Equal(HttpStatusCode.BadRequest, await Send("PUT", "/api/tuning/limit", new { value = -1 }));
-        Assert.Equal(HttpStatusCode.NoContent, await Send("PUT", "/api/tuning/models/edition", new { value = "claude-sonnet-5-5" }));
+        Assert.Equal(HttpStatusCode.NoContent, await Send("PUT", "/api/tuning/models/edition", new { value = "claude-sonnet-5-6" }));
         Assert.Equal(HttpStatusCode.BadRequest, await Send("PUT", "/api/tuning/models/edition", new { value = "gpt" }));
         var page = await Get("/api/tuning");
         Assert.Equal(12.5, page.GetProperty("limit").GetDouble());
         var edition = page.GetProperty("steps").EnumerateArray().Single(s => s.GetProperty("step").GetString() == Step.Edition);
-        Assert.Equal(("claude-sonnet-5-5", 3), (edition.GetProperty("model").GetString(), edition.GetProperty("costs").GetArrayLength()));
+        Assert.Equal(("claude-sonnet-5-6", 3), (edition.GetProperty("model").GetString(), edition.GetProperty("costs").GetArrayLength()));
     }
 
     [Fact]
