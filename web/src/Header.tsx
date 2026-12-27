@@ -9,7 +9,7 @@ export function Header({ front, me }: { front?: FrontData; me?: Me }) {
   return (
     <header className="top">
       <div className="inner">
-        <Link href="/" className="logo" aria-label="Your feed" title="Your feed"><img src="/favicon.svg" alt="" width="34" height="34" /></Link>
+        <Link href="/" className="logo" aria-label="My feed" title="My feed"><img src="/favicon.svg" alt="" width="34" height="34" /></Link>
         <nav aria-label="Main">
           {nav.map(([href, label]) => (
             <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>

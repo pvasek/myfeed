@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "5796916405301765999"
+      "templateHash": "7805614334369849356"
     }
   },
   "parameters": {
@@ -85,13 +85,13 @@
     {
       "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
       "apiVersion": "2023-01-31",
-      "name": "yourfeed",
+      "name": "myfeed",
       "location": "[parameters('location')]"
     },
     {
       "type": "Microsoft.Storage/storageAccounts",
       "apiVersion": "2023-05-01",
-      "name": "[format('yourfeed{0}', variables('suffix'))]",
+      "name": "[format('myfeed{0}', variables('suffix'))]",
       "location": "[parameters('location')]",
       "kind": "StorageV2",
       "sku": {
@@ -108,26 +108,26 @@
     {
       "type": "Microsoft.Storage/storageAccounts/blobServices",
       "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}', format('yourfeed{0}', variables('suffix')), 'default')]",
+      "name": "[format('{0}/{1}', format('myfeed{0}', variables('suffix')), 'default')]",
       "properties": {
         "isVersioningEnabled": true
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix')))]"
+        "[resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix')))]"
       ]
     },
     {
       "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
       "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}/{2}', format('yourfeed{0}', variables('suffix')), 'default', 'data')]",
+      "name": "[format('{0}/{1}/{2}', format('myfeed{0}', variables('suffix')), 'default', 'data')]",
       "dependsOn": [
-        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', format('yourfeed{0}', variables('suffix')), 'default')]"
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', format('myfeed{0}', variables('suffix')), 'default')]"
       ]
     },
     {
       "type": "Microsoft.Storage/storageAccounts/managementPolicies",
       "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}', format('yourfeed{0}', variables('suffix')), 'default')]",
+      "name": "[format('{0}/{1}', format('myfeed{0}', variables('suffix')), 'default')]",
       "properties": {
         "policy": {
           "rules": [
@@ -154,29 +154,29 @@
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', format('yourfeed{0}', variables('suffix')), 'default')]",
-        "[resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix')))]"
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', format('myfeed{0}', variables('suffix')), 'default')]",
+        "[resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix')))]"
       ]
     },
     {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix')))]",
-      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), 'blob')]",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix')))]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), 'blob')]",
       "properties": {
         "roleDefinitionId": "[variables('blobContributor')]",
-        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), '2023-01-31').principalId]",
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), '2023-01-31').principalId]",
         "principalType": "ServicePrincipal"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed')]",
-        "[resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix')))]"
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed')]",
+        "[resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix')))]"
       ]
     },
     {
       "type": "Microsoft.KeyVault/vaults",
       "apiVersion": "2023-07-01",
-      "name": "[format('yourfeed-{0}', variables('suffix'))]",
+      "name": "[format('myfeed-{0}', variables('suffix'))]",
       "location": "[parameters('location')]",
       "properties": {
         "tenantId": "[subscription().tenantId]",
@@ -190,22 +190,22 @@
     {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix')))]",
-      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), 'secrets')]",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix')))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), 'secrets')]",
       "properties": {
         "roleDefinitionId": "[variables('secretsOfficer')]",
-        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), '2023-01-31').principalId]",
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), '2023-01-31').principalId]",
         "principalType": "ServicePrincipal"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed')]",
-        "[resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix')))]"
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed')]",
+        "[resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix')))]"
       ]
     },
     {
       "type": "Microsoft.OperationalInsights/workspaces",
       "apiVersion": "2023-09-01",
-      "name": "yourfeed",
+      "name": "myfeed",
       "location": "[parameters('location')]",
       "properties": {
         "sku": {
@@ -220,34 +220,34 @@
     {
       "type": "Microsoft.App/managedEnvironments",
       "apiVersion": "2024-03-01",
-      "name": "yourfeed",
+      "name": "myfeed",
       "location": "[parameters('location')]",
       "properties": {
         "appLogsConfiguration": {
           "destination": "log-analytics",
           "logAnalyticsConfiguration": {
-            "customerId": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', 'yourfeed'), '2023-09-01').customerId]",
-            "sharedKey": "[listKeys(resourceId('Microsoft.OperationalInsights/workspaces', 'yourfeed'), '2023-09-01').primarySharedKey]"
+            "customerId": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', 'myfeed'), '2023-09-01').customerId]",
+            "sharedKey": "[listKeys(resourceId('Microsoft.OperationalInsights/workspaces', 'myfeed'), '2023-09-01').primarySharedKey]"
           }
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.OperationalInsights/workspaces', 'yourfeed')]"
+        "[resourceId('Microsoft.OperationalInsights/workspaces', 'myfeed')]"
       ]
     },
     {
       "type": "Microsoft.App/containerApps",
       "apiVersion": "2024-03-01",
-      "name": "yourfeed",
+      "name": "myfeed",
       "location": "[parameters('location')]",
       "identity": {
         "type": "UserAssigned",
         "userAssignedIdentities": {
-          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'))]": {}
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'))]": {}
         }
       },
       "properties": {
-        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', 'yourfeed')]",
+        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', 'myfeed')]",
         "configuration": {
           "ingress": {
             "external": true,
@@ -276,15 +276,15 @@
               "env": [
                 {
                   "name": "Storage__Blob",
-                  "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), '2023-05-01').primaryEndpoints.blob, 'data')]"
+                  "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), '2023-05-01').primaryEndpoints.blob, 'data')]"
                 },
                 {
                   "name": "KeyVault",
-                  "value": "[reference(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), '2023-07-01').vaultUri]"
+                  "value": "[reference(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), '2023-07-01').vaultUri]"
                 },
                 {
                   "name": "AZURE_CLIENT_ID",
-                  "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), '2023-01-31').clientId]"
+                  "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), '2023-01-31').clientId]"
                 },
                 {
                   "name": "TimeZone",
@@ -300,19 +300,19 @@
         }
       },
       "dependsOn": [
-        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), 'blob'))]",
-        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', format('yourfeed{0}', variables('suffix')), 'default', 'data')]",
-        "[resourceId('Microsoft.App/managedEnvironments', 'yourfeed')]",
-        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed')]",
-        "[resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix')))]",
-        "[resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix')))]",
-        "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), 'secrets'))]"
+        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), 'blob'))]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', format('myfeed{0}', variables('suffix')), 'default', 'data')]",
+        "[resourceId('Microsoft.App/managedEnvironments', 'myfeed')]",
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed')]",
+        "[resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix')))]",
+        "[resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix')))]",
+        "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), 'secrets'))]"
       ]
     },
     {
       "type": "Microsoft.App/containerApps/authConfigs",
       "apiVersion": "2024-03-01",
-      "name": "[format('{0}/{1}', 'yourfeed', 'current')]",
+      "name": "[format('{0}/{1}', 'myfeed', 'current')]",
       "properties": {
         "platform": {
           "enabled": true
@@ -344,22 +344,22 @@
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.App/containerApps', 'yourfeed')]"
+        "[resourceId('Microsoft.App/containerApps', 'myfeed')]"
       ]
     },
     {
       "type": "Microsoft.App/jobs",
       "apiVersion": "2024-03-01",
-      "name": "yourfeed-collector",
+      "name": "myfeed-collector",
       "location": "[parameters('location')]",
       "identity": {
         "type": "UserAssigned",
         "userAssignedIdentities": {
-          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'))]": {}
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'))]": {}
         }
       },
       "properties": {
-        "environmentId": "[resourceId('Microsoft.App/managedEnvironments', 'yourfeed')]",
+        "environmentId": "[resourceId('Microsoft.App/managedEnvironments', 'myfeed')]",
         "configuration": {
           "triggerType": "Schedule",
           "scheduleTriggerConfig": {
@@ -388,15 +388,15 @@
               "env": [
                 {
                   "name": "Storage__Blob",
-                  "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), '2023-05-01').primaryEndpoints.blob, 'data')]"
+                  "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), '2023-05-01').primaryEndpoints.blob, 'data')]"
                 },
                 {
                   "name": "KeyVault",
-                  "value": "[reference(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), '2023-07-01').vaultUri]"
+                  "value": "[reference(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), '2023-07-01').vaultUri]"
                 },
                 {
                   "name": "AZURE_CLIENT_ID",
-                  "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), '2023-01-31').clientId]"
+                  "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), '2023-01-31').clientId]"
                 },
                 {
                   "name": "TimeZone",
@@ -412,19 +412,19 @@
         }
       },
       "dependsOn": [
-        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), 'blob'))]",
-        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', format('yourfeed{0}', variables('suffix')), 'default', 'data')]",
-        "[resourceId('Microsoft.App/managedEnvironments', 'yourfeed')]",
-        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed')]",
-        "[resourceId('Microsoft.Storage/storageAccounts', format('yourfeed{0}', variables('suffix')))]",
-        "[resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix')))]",
-        "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', format('yourfeed-{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'yourfeed'), 'secrets'))]"
+        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), 'blob'))]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', format('myfeed{0}', variables('suffix')), 'default', 'data')]",
+        "[resourceId('Microsoft.App/managedEnvironments', 'myfeed')]",
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed')]",
+        "[resourceId('Microsoft.Storage/storageAccounts', format('myfeed{0}', variables('suffix')))]",
+        "[resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix')))]",
+        "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', format('myfeed-{0}', variables('suffix'))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'myfeed'), 'secrets'))]"
       ]
     },
     {
       "type": "Microsoft.Consumption/budgets",
       "apiVersion": "2023-11-01",
-      "name": "yourfeed",
+      "name": "myfeed",
       "properties": {
         "category": "Cost",
         "amount": 10,
@@ -456,11 +456,11 @@
   "outputs": {
     "address": {
       "type": "string",
-      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', 'yourfeed'), '2024-03-01').configuration.ingress.fqdn)]"
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', 'myfeed'), '2024-03-01').configuration.ingress.fqdn)]"
     },
     "callback": {
       "type": "string",
-      "value": "[format('https://{0}/.auth/login/google/callback', reference(resourceId('Microsoft.App/containerApps', 'yourfeed'), '2024-03-01').configuration.ingress.fqdn)]"
+      "value": "[format('https://{0}/.auth/login/google/callback', reference(resourceId('Microsoft.App/containerApps', 'myfeed'), '2024-03-01').configuration.ingress.fqdn)]"
     }
   }
 }

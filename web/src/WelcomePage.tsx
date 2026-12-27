@@ -38,7 +38,7 @@ export function WelcomePage({ path, finish }: { path: string; finish: () => Prom
         isDone: !!keys.data.claude,
         content: (
           <>
-            <p className="lead">Your feed collects what you follow. Claude reads all of it, leaves out the noise, puts the same news together and writes the summaries. It does that with your own key, so you pay only for your feed.</p>
+            <p className="lead">My feed collects what you follow. Claude reads all of it, leaves out the noise, puts the same news together and writes the summaries. It does that with your own key, so you pay only for your feed.</p>
             <ClaudeKey saved={keys.data.claude} reload={reload}>
               <NumberBox key={limit} label="Monthly limit in dollars" value={limit} onDone={(value) => doing(() => send('PUT', '/api/tuning/limit', { value }))} />
             </ClaudeKey>

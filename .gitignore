@@ -481,9 +481,9 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Your feed
+# My feed
 node_modules/
-src/YourFeed.Web/wwwroot/
+src/MyFeed.Web/wwwroot/
 /data/
 /seed/
 .env*

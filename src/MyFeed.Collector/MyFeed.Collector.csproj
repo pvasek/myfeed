@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MyFeed.Core\MyFeed.Core.csproj" />
+    <ProjectReference Include="..\MyFeed.Channels\MyFeed.Channels.csproj" />
+    <ProjectReference Include="..\MyFeed.Storage\MyFeed.Storage.csproj" />
+    <ProjectReference Include="..\MyFeed.Claude\MyFeed.Claude.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.*" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.*" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <UserSecretsId>myfeed</UserSecretsId>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

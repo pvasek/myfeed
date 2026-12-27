@@ -1,6 +1,6 @@
 # People and channels
 
-PRD 3 of 4 for **Your feed**. Builds on "Collect and read" (which holds the glossary) and "Front page".
+PRD 3 of 4 for **My feed**. Builds on "Collect and read" (which holds the glossary) and "Front page".
 
 ## Problem Statement
 

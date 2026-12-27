@@ -1,4 +1,4 @@
-// Everything Your feed needs in one resource group. See agents/specs/deployment.md.
+// Everything My feed needs in one resource group. See agents/specs/deployment.md.
 // After a change, compile it for the "Deploy to Azure" button: az bicep build -f infra/main.bicep --outfile infra/azuredeploy.json
 targetScope = 'resourceGroup'
 
@@ -29,13 +29,13 @@ var blobContributor = subscriptionResourceId('Microsoft.Authorization/roleDefini
 var secretsOfficer = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7')
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: 'yourfeed'
+  name: 'myfeed'
   location: location
 }
 
 // ---- Storage. No hierarchical namespace: versioning doesn't support it.
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
-  name: 'yourfeed${suffix}'
+  name: 'myfeed${suffix}'
   location: location
   kind: 'StorageV2'
   sku: { name: 'Standard_LRS' }
@@ -84,7 +84,7 @@ resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 
 // ---- Everyone's own keys. People enter them in the app, so it may also write and delete them.
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
-  name: 'yourfeed-${suffix}'
+  name: 'myfeed-${suffix}'
   location: location
   properties: {
     tenantId: subscription().tenantId
@@ -100,12 +100,12 @@ resource vaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 
 // ---- Containers
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
-  name: 'yourfeed'
+  name: 'myfeed'
   location: location
   properties: { sku: { name: 'PerGB2018' }, retentionInDays: 30, workspaceCapping: { dailyQuotaGb: json('0.1') } }
 }
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
-  name: 'yourfeed'
+  name: 'myfeed'
   location: location
   properties: {
     appLogsConfiguration: {
@@ -127,7 +127,7 @@ var settings = [
 ]
 
 resource web 'Microsoft.App/containerApps@2024-03-01' = {
-  name: 'yourfeed'
+  name: 'myfeed'
   location: location
   identity: { type: 'UserAssigned', userAssignedIdentities: { '${identity.id}': {} } }
   dependsOn: [ blobAccess, vaultAccess ]
@@ -173,7 +173,7 @@ resource signIn 'Microsoft.App/containerApps/authConfigs@2024-03-01' = {
 }
 
 resource collector 'Microsoft.App/jobs@2024-03-01' = {
-  name: 'yourfeed-collector'
+  name: 'myfeed-collector'
   location: location
   identity: { type: 'UserAssigned', userAssignedIdentities: { '${identity.id}': {} } }
   dependsOn: [ blobAccess, vaultAccess ]
@@ -202,7 +202,7 @@ resource collector 'Microsoft.App/jobs@2024-03-01' = {
 }
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
-  name: 'yourfeed'
+  name: 'myfeed'
   properties: {
     category: 'Cost'
     amount: 10

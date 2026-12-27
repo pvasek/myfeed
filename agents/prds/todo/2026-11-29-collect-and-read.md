@@ -1,6 +1,6 @@
 # Collect and read
 
-PRD 1 of 4 for **Your feed**. Next: front page, people and channels, tuning.
+PRD 1 of 4 for **My feed**. Next: front page, people and channels, tuning.
 
 ## Problem Statement
 

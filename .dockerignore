@@ -6,4 +6,4 @@ data
 seed
 agents
 tests
-src/YourFeed.Web/wwwroot
+src/MyFeed.Web/wwwroot
