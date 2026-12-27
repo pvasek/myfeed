@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { send } from './api';
+import { BuildNow } from './BuildNow';
 import { dollars } from './text';
 import { WeightButtons, type Weight } from './WeightButtons';
 
@@ -61,7 +62,7 @@ export function NumberBox({ label, value, onDone }: { label: string; value: numb
 
 export const hourName = (hour: number) => `${hour}:00`;
 
-export function DailyEdition({ hour, change }: { hour: number; change: Change }) {
+export function DailyEdition({ hour, change, onBuilt }: { hour: number; change: Change; onBuilt: () => void }) {
   return (
     <section aria-label="Daily edition" className="panel">
       <h2>Daily edition</h2>
@@ -73,6 +74,7 @@ export function DailyEdition({ hour, change }: { hour: number; change: Change })
         </label>
       </div>
       <p className="hint">Once a day, everything new is put together into stories, so that all posts about the same thing become one article. It is built when your sources are next read after this time, which can take up to two hours. Until then, new posts are under “Everything collected”.</p>
+      <BuildNow onBuilt={onBuilt} />
     </section>
   );
 }

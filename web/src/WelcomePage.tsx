@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { send, useApi, useChange } from './api';
+import { BuildNow } from './BuildNow';
 import { Link } from './router';
 import { ClaudeKey, XKey, XLimits } from './SettingsPage';
 import { AddSource, removeRow, rowsOf, type Row, type Sources } from './SourcesPage';
@@ -17,7 +18,7 @@ const steps = [
 const ShownSources = 8;
 
 /** Leads a new person to their first edition. Everything here can also be changed later. */
-export function WelcomePage({ path, finish }: { path: string; finish: () => Promise<void> }) {
+export function WelcomePage({ path, finish, onBuilt }: { path: string; finish: () => Promise<void>; onBuilt: () => void }) {
   const at = Math.max(0, steps.findIndex((s) => s.path === path));
   const { name, title } = steps[at]!;
   const keys = useApi<Keys>('/api/keys');
@@ -85,6 +86,7 @@ export function WelcomePage({ path, finish }: { path: string; finish: () => Prom
               <Set name="X" value={!keys.data.x ? 'Not used' : `Token saved, ${onX === 0 ? 'but nobody is followed yet' : `${onX} followed`}`} href={steps[3].path} />
             </ul>
             <p className="lead">Your sources are read every two hours, and your first edition comes after the next time. From then on there is a new one every day from {hourName(tuning.data.editionHour)}. You can change that time in Settings.</p>
+            {rows.length > 0 && <BuildNow onBuilt={onBuilt} />}
           </>
         ),
       },

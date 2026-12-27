@@ -32,7 +32,7 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
       {spending.data?.limitReached && (
         <p className="notice warn">This month’s spending limit for Claude has been reached. New items are shown unscreened.</p>
       )}
-      {front && front.newest === null && <p className="notice">There is no edition yet. The first one is built after the next collection from your sources. <Link href="/welcome"><u>Go through the setup</u></Link></p>}
+      {front && front.newest === null && <p className="notice">There is no edition yet. The first one is built after the next collection from your sources, or when you start it in <Link href="/settings"><u>Settings</u></Link>. <Link href="/welcome"><u>Go through the setup</u></Link></p>}
       {front && front.newest !== null && front.tiles.length === 0 && (
         <div className="done">
           <span>Nothing new since your last visit.</span>

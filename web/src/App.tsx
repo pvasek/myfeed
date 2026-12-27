@@ -28,13 +28,13 @@ export function App() {
   return (
     <OpenedContext.Provider value={opened}>
       <Header front={front.data} me={me} />
-      {page === 'welcome' || (path === '/' && me && !me.isSetUp) ? <WelcomePage path={path} finish={finishSetup} />
+      {page === 'welcome' || (path === '/' && me && !me.isSetUp) ? <WelcomePage path={path} finish={finishSetup} onBuilt={() => { void reload(); void account.reload(); }} />
         : path === '/' ? (me || account.error) && <FrontPage front={front.data} error={front.error} reload={reload} />
         : page === 'story' && argument ? <StoryPage key={argument} id={argument} onChange={() => void reload()} />
         : page === 'day' && argument ? <DayPage key={argument} date={argument} />
         : path === '/saved' ? <SavedPage />
         : path === '/sources' ? <SourcesPage />
-        : path === '/settings' ? <SettingsPage />
+        : path === '/settings' ? <SettingsPage onBuilt={() => void reload()} />
         : page === 'usage' ? <UsagePage key={argument} month={argument} />
         : path === '/access' ? <AccessPage me={me} />
         : path === '/items' ? <ItemsPage />

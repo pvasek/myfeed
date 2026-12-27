@@ -238,6 +238,7 @@ html:has(.backbar) { scroll-padding-top: 60px; }
 .inline label, .models label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font: 500 14px/1.4 var(--f-display); }
 .inline { align-self: flex-start; }
 .models { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.buildnow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .choices, .weights { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
 .weights { gap: 4px; }
 .health { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; color: var(--ink2); }

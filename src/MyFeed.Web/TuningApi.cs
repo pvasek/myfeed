@@ -53,6 +53,13 @@ public static class TuningApi
         app.MapPut("/api/tuning/edition-hour", async (Number body, PreferencesDesk desk, CancellationToken ct) =>
             body.value == Math.Truncate(body.value) && body.value is >= 0 and < 24 && await desk.SetEditionHourAsync((int)body.value, ct) ? Results.NoContent() : Results.BadRequest());
 
+        app.MapGet("/api/edition/build", (Visitor visitor, EditionBuilds builds) => new { State = builds.Of(visitor.UserId).ToString() });
+        app.MapPost("/api/edition/build", (Visitor visitor, EditionBuilds builds) =>
+        {
+            builds.Start(visitor.UserId);
+            return Results.Accepted();
+        });
+
         app.MapPut("/api/tuning/learned/{id}", async (string id, Text body, LearnedDesk desk, CancellationToken ct) =>
             await desk.EditAsync(id, body.text ?? "", ct) ? Results.NoContent() : Results.NotFound());
         app.MapDelete("/api/tuning/learned/{id}", async (string id, LearnedDesk desk, CancellationToken ct) =>

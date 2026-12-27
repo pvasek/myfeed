@@ -1,9 +1,6 @@
 using System.Globalization;
 using System.Xml;
 using MyFeed.Channels;
-using MyFeed.Channels.Articles;
-using MyFeed.Channels.Sites;
-using MyFeed.Channels.Social;
 using MyFeed.Channels.Sources;
 using MyFeed.Core;
 using MyFeed.Core.Asking;
@@ -25,30 +22,15 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
         switch (args)
         {
             case ["run"]:
-                var ran = await new SingleRun(store, clock).TryAsync(async token =>
-                {
-                    var summary = await new CollectionRun(store, Readers(), clock, [.. await NitterReader.ChannelsAsync(store, clock, token), .. await XReader.ChannelsAsync(store, xToken, token)]).RunAsync(token);
-                    var steps = new ClaudeSteps(claude, store, clock);
-                    await new Screening(store, steps, clock).RunAsync(token);
-                    await new ArticleStage(store, web, clock).RunAsync(token);
-                    await new EditionStage(store, steps, clock, local).RunAsync(token);
-                    await new SummaryStage(store, steps, clock).RunAsync(token);
-                    await new LearnStage(store, steps, clock).RunAsync(token);
-                    await new CountStage(store, clock).RunAsync(token);
-                    var (resolver, desk) = (new Resolver(web, store, steps, Resolver.KnownInstances), new SuggestionDesk(store, clock));
-                    await new ResolveStage(resolver, desk, xToken is not null).RunAsync(token);
-                    await new NewAddressStage(web, store, clock).RunAsync(token);
-                    await new RecheckStage(web, store, resolver, desk, clock, xToken is not null).RunAsync(token);
-                    await output.WriteLineAsync($"{summary.NewItems} new item{(summary.NewItems == 1 ? "" : "s")}.");
-                }, ct);
-                if (!ran) await output.WriteLineAsync("Another run is already running.");
+                var summary = await Run().TryRunAsync(ct);
+                await output.WriteLineAsync(summary is null ? "Another run is already running." : $"{summary.NewItems} new item{(summary.NewItems == 1 ? "" : "s")}.");
                 return 0;
 
             case ["import", var folder]:
                 return await ImportAsync(folder, ct);
 
             case ["report", var place]:
-                var made = await ChannelReport.MakeAsync(store, Readers(), clock, ct);
+                var made = await ChannelReport.MakeAsync(store, Run().Readers(), clock, ct);
                 await store.UpdateAsync<ChannelReport>(ChannelReport.Name(place), _ => made, ct);
                 await output.WriteLineAsync($"{made.Channels.Count(c => c.Works)} of {made.Channels.Count} channels answer.");
                 return 0;
@@ -100,11 +82,7 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
         }
     }
 
-    private IReadOnlyList<IChannelReader> Readers() =>
-    [
-        new FeedReader(web), new BlueskyReader(web), new MastodonReader(web), new SiteReader(web, new ClaudeSteps(claude, store, clock)),
-        new NitterReader(web, store, clock, time => Task.Delay(time, clock)), new XReader(web, store, clock, xToken),
-    ];
+    private FeedRun Run() => new(store, web, claude, clock, local, xToken);
 
     private async Task<int> CompareAsync(string here, string there, CancellationToken ct)
     {

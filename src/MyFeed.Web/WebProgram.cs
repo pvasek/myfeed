@@ -24,6 +24,7 @@ public sealed class WebProgram
         builder.Services.AddSingleton<IWebFetcher, SafeFetcher>();
         builder.Services.AddSingleton<IClaudeKeys>(new ClaudeKeys());
         builder.Services.AddSingleton<IReadOnlyList<string>>(Resolver.KnownInstances);
+        builder.Services.AddSingleton<EditionBuilds>();
         builder.Services.AddOwnFeed();
         if (LocalSignIn.IsOn(builder.Configuration)) builder.Services.AddLocalSignIn();
 

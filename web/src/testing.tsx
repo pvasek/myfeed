@@ -54,6 +54,7 @@ export const xBase = { people: 0, monthlyLimit: 20, perDay: 10, spent: 0, isLimi
 export const base = {
   '/api/sources/x': xBase,
   '/api/tuning': tuningBase,
+  '/api/edition/build': { state: 'None' },
   '/api/status': { lastRun: { finished: '2026-11-28T05:00:00Z', newItems: 12, channels: 40, failed: 2 }, failing: [] },
   '/api/spending': { month: '2026-11', total: 1.5, limit: 20, limitReached: false, steps: [{ step: 'screen', calls: 30, cost: 1.5 }] },
   '/api/items': { days: [], leftOut: [] },

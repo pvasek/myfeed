@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { front, open, story } from './testing';
+import { front, open, story, tile } from './testing';
 
 const channel = (id: string, more: object = {}) => ({
   id, kind: 'Feed', address: `https://${id}.example/feed`, title: `Channel ${id}`, state: 'Active', isMirror: false, isDigest: false, labels: [],
@@ -113,6 +113,40 @@ describe('daily edition', () => {
     expect([select.value, select.options.length, select.selectedOptions[0]!.textContent]).toEqual(['6', 24, '6:00']);
     await userEvent.selectOptions(select, '18:00');
     expect(server.sent[0]).toEqual({ method: 'PUT', url: '/api/tuning/edition-hour', body: { value: 18 } });
+  });
+});
+
+describe('build now', () => {
+  const build = { url: '/api/edition/build', running: { state: 'Running' }, built: { state: 'Built' } };
+
+  test('starts an edition, waits for it and shows it on the front page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { server } = showSettings();
+      const box = await region(/Daily edition/);
+      const button = await within(box).findByRole('button', { name: 'Build now' });
+      server.answers[build.url] = build.running;
+      await userEvent.click(button);
+      expect(((await within(box).findByRole('button', { name: 'Building…' })) as HTMLButtonElement).disabled).toBe(true);
+      expect(server.sent).toEqual([{ method: 'POST', url: build.url, body: {} }]);
+
+      server.answers[build.url] = build.built;
+      server.answers['/api/front'] = front([tile('fresh')]);
+      vi.advanceTimersByTime(3000);
+      await userEvent.click(await within(box).findByRole('link', { name: 'Read it' }));
+      expect(await screen.findByRole('link', { name: 'Story fresh' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test.each([['NothingNew', /nothing new/], ['Busy', /being read already/], ['Failed', /could not be built/]])('says so when the outcome is %s, and can be tried again', async (state, text) => {
+    const { server } = showSettings();
+    server.answers[build.url] = { state };
+    const box = await region(/Daily edition/);
+    await userEvent.click(await within(box).findByRole('button', { name: 'Build now' }));
+    expect(await within(box).findByText(text)).toBeTruthy();
+    expect((within(box).getByRole('button', { name: 'Build now' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

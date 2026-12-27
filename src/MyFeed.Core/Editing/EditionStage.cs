@@ -7,7 +7,7 @@ using MyFeed.Storage;
 
 namespace MyFeed.Core.Editing;
 
-/// <summary>Builds the day's edition once its time has passed and something is waiting. Once a day, so that everything about the same thing is seen, and paid for, together.</summary>
+/// <summary>Builds the day's edition once its time has passed and something is waiting. Once a day, so that everything about the same thing is seen, and paid for, together. The reader can also ask for one.</summary>
 public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeProvider clock, LocalTime local)
 {
     private static readonly TimeSpan Running = TimeSpan.FromHours(72);
@@ -15,11 +15,17 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
     private const int DaysBack = 14;
     private const int ShownAtMost = 150;
 
-    public async Task RunAsync(CancellationToken ct = default)
+    public Task RunAsync(CancellationToken ct = default) => RunAsync(isAskedFor: false, ct);
+
+    /// <summary>Builds an edition at once, also when the day's edition is out or not due yet. False when nothing is waiting.</summary>
+    public Task<bool> BuildNowAsync(CancellationToken ct = default) => RunAsync(isAskedFor: true, ct);
+
+    private async Task<bool> RunAsync(bool isAskedFor, CancellationToken ct)
     {
         var mentions = await DigestMentions.LoadAsync(store, clock.GetUtcNow(), ct);
-        await BuildAsync(mentions, ct);
+        var isBuilt = await BuildAsync(mentions, isAskedFor, ct);
         await CountMentionsAsync(mentions, ct);
+        return isBuilt;
     }
 
     /// <summary>A digest often comes after the story it points to, so the front page learns of it separately.</summary>
@@ -35,17 +41,23 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         await store.UpdateAsync<StoryMentions>(Documents.Mentions, _ => new StoryMentions(stories), ct);
     }
 
-    private async Task BuildAsync(DigestMentions mentions, CancellationToken ct)
+    private async Task<bool> BuildAsync(DigestMentions mentions, bool isAskedFor, CancellationToken ct)
     {
         // A run that died while writing is finished first.
-        if ((await store.ReadAsync<EditionDraft>(Documents.Draft, ct))?.Value is { Applied: false } unfinished) await ApplyAsync(unfinished, ct);
+        var isFinished = false;
+        if ((await store.ReadAsync<EditionDraft>(Documents.Draft, ct))?.Value is { Applied: false } unfinished)
+        {
+            await ApplyAsync(unfinished, ct);
+            isFinished = true;
+        }
 
         var now = clock.GetUtcNow();
         var preferences = (await store.ReadAsync<Preferences>(Documents.Preferences, ct))?.Value ?? new Preferences();
-        var slot = LatestSlot(now, preferences.EditionHour);
+        var editions = await store.ListAsync(Documents.EditionsFolder, ct);
+        var slot = isAskedFor ? FreeSlot(now, editions) : LatestSlot(now, preferences.EditionHour);
         var name = Documents.Edition(slot);
         // Also a later one: after a change to an earlier hour, today's edition may be out already.
-        if ((await store.ListAsync(Documents.EditionsFolder, ct)).Any(e => Documents.EditionSlot(e) >= slot)) return;
+        if (!isAskedFor && editions.Any(e => Documents.EditionSlot(e) >= slot)) return isFinished;
 
         var placed = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value ?? PlacedItems.Empty;
         var links = (await store.ReadAsync<LinkIndex>(Documents.Links, ct))?.Value ?? LinkIndex.Empty;
@@ -63,7 +75,7 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         var weights = await Weights.LoadAsync(store, channels, ct);
         bool IsMuted(Item i) => !wanted.ContainsKey(i.Id) && weights.Of(i.ChannelId, verdicts[i.Id]) == Weight.Mute;
         var kept = waiting.Where(i => IsKept(i.Id) && !IsMuted(i)).ToList();
-        if (kept.Count == 0) return;
+        if (kept.Count == 0) return isFinished;
 
         var (joined, index) = Joining.Join(kept, links, channels.PersonOf);
         var candidates = new List<Candidate>();
@@ -90,7 +102,7 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         if (candidates.Count == 0)
         {
             await store.UpdateAsync<PlacedItems>(Documents.Placed, p => new PlacedItems((p ?? PlacedItems.Empty).Items.Concat(repeats).DistinctBy(x => x.Key).ToDictionary()), ct);
-            return;
+            return isFinished;
         }
 
         var groups = await GroupAsync(candidates, await RunningAsync(now, ct), ct);
@@ -116,6 +128,7 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         var draft = new EditionDraft(name, edition, stories, new PlacedItems(places), index, false);
         await store.UpdateAsync<EditionDraft>(Documents.Draft, _ => draft, ct);
         await ApplyAsync(draft, ct);
+        return true;
     }
 
     /// <summary>How many items of each person the reader has been given today.</summary>
@@ -264,6 +277,14 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         await store.UpdateAsync<PlacedItems>(Documents.Placed, _ => draft.Placed, ct);
         await store.UpdateAsync<LinkIndex>(Documents.Links, _ => draft.Links, ct);
         await store.UpdateAsync<EditionDraft>(Documents.Draft, _ => draft with { Applied = true }, ct);
+    }
+
+    /// <summary>This minute, or the next one without an edition, because a name is used only once.</summary>
+    private static DateTimeOffset FreeSlot(DateTimeOffset now, IReadOnlyList<string> editions)
+    {
+        var slot = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute));
+        while (editions.Contains(Documents.Edition(slot))) slot = slot.AddMinutes(1);
+        return slot;
     }
 
     private DateTimeOffset LatestSlot(DateTimeOffset now, int hour)
