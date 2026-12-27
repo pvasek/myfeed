@@ -129,6 +129,14 @@ public sealed class SignInTests : IDisposable
     public async Task A_change_from_the_app_itself_is_let_through(string? origin, string? site) =>
         Assert.NotEqual(HttpStatusCode.Forbidden, await Change(origin, site));
 
+    [Theory]
+    [InlineData("https://myfeed.example", "same-origin", true)]
+    [InlineData("https://evil.example", "cross-site", false)]
+    [InlineData("https://other.example", "same-site", false)]
+    [InlineData("https://myfeed.example", null, false)]
+    public async Task Behind_a_proxy_that_sends_its_own_host_the_browser_decides(string origin, string? site, bool isLetThrough) =>
+        Assert.Equal(isLetThrough, await Change(origin, site, host: "127.0.0.1:8080") != HttpStatusCode.Forbidden);
+
     [Fact]
     public async Task Pages_carry_a_strict_content_security_policy()
     {
@@ -144,11 +152,12 @@ public sealed class SignInTests : IDisposable
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
     }
 
-    private async Task<HttpStatusCode> Change(string? origin, string? site)
+    private async Task<HttpStatusCode> Change(string? origin, string? site, string? host = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/anything");
         request.Headers.Add("X-MS-CLIENT-PRINCIPAL", Identity("reader@example.com"));
         if (origin is not null) request.Headers.Add("Origin", origin);
+        if (host is not null) request.Headers.Host = host;
         if (site is not null) request.Headers.Add("Sec-Fetch-Site", site);
         return (await _app.CreateClient().SendAsync(request)).StatusCode;
     }

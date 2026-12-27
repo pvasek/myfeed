@@ -18,6 +18,8 @@ public static class Protection
 
         if (!IsRead(context.Request.Method) && !IsSameOrigin(context.Request))
         {
+            app.Logger.LogWarning("Refused a change that didn't come from the app's own pages. Origin: {Origin}, Host: {Host}, Sec-Fetch-Site: {Site}",
+                context.Request.Headers.Origin, context.Request.Host.Value, context.Request.Headers["Sec-Fetch-Site"]);
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
@@ -28,9 +30,10 @@ public static class Protection
 
     private static bool IsSameOrigin(HttpRequest request)
     {
+        // Browsers say this themselves and no page can change it. It holds behind a proxy too, where Host may be the proxy's own.
         var site = request.Headers["Sec-Fetch-Site"].ToString();
-        if (site is not ("" or "same-origin")) return false;
-        // Behind the platform's proxy the scheme isn't ours, so only host and port are compared.
+        if (site != "") return site == "same-origin";
+        // Older browsers don't send it. Behind the platform's proxy the scheme isn't ours, so only host and port are compared.
         return Uri.TryCreate(request.Headers.Origin, UriKind.Absolute, out var origin)
             && origin.Scheme is ("http" or "https")
             && string.Equals(origin.Authority, request.Host.Value, StringComparison.OrdinalIgnoreCase);
