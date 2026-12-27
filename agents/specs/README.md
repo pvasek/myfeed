@@ -1,6 +1,6 @@
 # Specs
 
-How Your feed behaves. These files are authoritative: a change in behaviour changes the spec in the same step.
+How My feed behaves. These files are authoritative: a change in behaviour changes the spec in the same step.
 The glossary is in the "Collect and read" PRD.
 
 - [Storage](storage.md)

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MyFeed.Channels/MyFeed.Channels.csproj" />
+    <Project Path="src/MyFeed.Claude/MyFeed.Claude.csproj" />
+    <Project Path="src/MyFeed.Collector/MyFeed.Collector.csproj" />
+    <Project Path="src/MyFeed.Core/MyFeed.Core.csproj" />
+    <Project Path="src/MyFeed.Storage/MyFeed.Storage.csproj" />
+    <Project Path="src/MyFeed.Web/MyFeed.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MyFeed.Tests/MyFeed.Tests.csproj" />
+  </Folder>
+</Solution>

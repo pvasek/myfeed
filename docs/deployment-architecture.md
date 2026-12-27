@@ -1,6 +1,6 @@
 # Deployment architecture
 
-How Your feed runs in Azure: which resources there are, what each is for, and how they work together.
+How My feed runs in Azure: which resources there are, what each is for, and how they work together.
 Everything here is described in [`infra/main.bicep`](../infra/main.bicep) and put in place by [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
 The "Deploy to Azure" button in the [README](../README.md) applies the same template by hand.
 The steps to set up either are in [Deployment](../agents/specs/deployment.md).
@@ -90,15 +90,15 @@ These parts live outside the group:
 
 | Resource | Name | What it is for | Settings that matter |
 |---|---|---|---|
-| Container Apps environment | `yourfeed` | The place where both programs run | Sends their output to Log Analytics |
-| Container app | `yourfeed` | The web app | 0 to 1 copies, 0.25 CPU, 0.5 GB, HTTPS only |
+| Container Apps environment | `myfeed` | The place where both programs run | Sends their output to Log Analytics |
+| Container app | `myfeed` | The web app | 0 to 1 copies, 0.25 CPU, 0.5 GB, HTTPS only |
 | Sign-in settings | part of the web app | Google sign-in before any request reaches the app | Google only; a sign-in lasts 30 days |
-| Container Apps job | `yourfeed-collector` | Collecting and everything Claude does ahead of time | `0 */2 * * *` in UTC, 0.5 CPU, 1 GB, at most 90 minutes for everyone's feeds together, no retry |
-| Storage account | `yourfeed…` | All data: the list of approved people, and a folder for each person with items, stories, pictures and settings | One private container `data`; no shared keys; replaced files are kept for 14 days |
-| Key Vault | `yourfeed-…` | Everyone's own Claude key and X token | Written, read and deleted only by the managed identity. A removed key is purged at once |
-| Managed identity | `yourfeed` | Who the two programs are, so they need no passwords for storage or the vault | Two roles, see below |
-| Log Analytics workspace | `yourfeed` | Output and errors of both programs | Kept 30 days, at most 0.1 GB a day |
-| Budget | `yourfeed` | Emails when costs pass $5 and $10 in a month | A warning only; it stops nothing |
+| Container Apps job | `myfeed-collector` | Collecting and everything Claude does ahead of time | `0 */2 * * *` in UTC, 0.5 CPU, 1 GB, at most 90 minutes for everyone's feeds together, no retry |
+| Storage account | `myfeed…` | All data: the list of approved people, and a folder for each person with items, stories, pictures and settings | One private container `data`; no shared keys; replaced files are kept for 14 days |
+| Key Vault | `myfeed-…` | Everyone's own Claude key and X token | Written, read and deleted only by the managed identity. A removed key is purged at once |
+| Managed identity | `myfeed` | Who the two programs are, so they need no passwords for storage or the vault | Two roles, see below |
+| Log Analytics workspace | `myfeed` | Output and errors of both programs | Kept 30 days, at most 0.1 GB a day |
+| Budget | `myfeed` | Emails when costs pass $5 and $10 in a month | A warning only; it stops nothing |
 
 The app runs in at most one copy because it is made for a few readers, not because two would break it: every write checks that the file is unchanged since it was read.
 
@@ -135,7 +135,7 @@ The template describes the wanted state, so the first deployment creates everyth
 
 | Who | Signs in with | May |
 |---|---|---|
-| The two programs | Managed identity `yourfeed` | Read and write files (Storage Blob Data Contributor, this storage account) and read, write and delete secrets (Key Vault Secrets Officer, this vault) |
+| The two programs | Managed identity `myfeed` | Read and write files (Storage Blob Data Contributor, this storage account) and read, write and delete secrets (Key Vault Secrets Officer, this vault) |
 | The GitHub workflow | Federated credential, only for the `production` environment of this repository | Everything in the resource group (Owner, because it assigns the two roles above) |
 | The administrator | Google account in `ADMIN_EMAIL` | Use their own feed, and approve and remove others |
 | Approved people | Google | Use their own feed |

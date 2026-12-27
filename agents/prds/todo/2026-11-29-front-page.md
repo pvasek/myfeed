@@ -1,6 +1,6 @@
 # Front page
 
-PRD 2 of 4 for **Your feed**. Builds on "Collect and read", which also holds the glossary.
+PRD 2 of 4 for **My feed**. Builds on "Collect and read", which also holds the glossary.
 
 ## Problem Statement
 

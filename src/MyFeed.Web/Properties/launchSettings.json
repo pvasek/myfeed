@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "MyFeed.Web": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development", "Auth__Bypass": "true" }
+    },
+    "google": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development", "Auth__LocalGoogle": "true" }
+    }
+  }
+}

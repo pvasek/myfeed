@@ -10,9 +10,9 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/ src/
-COPY --from=ui /src/src/YourFeed.Web/wwwroot src/YourFeed.Web/wwwroot
-RUN dotnet publish src/YourFeed.Web -c Release -o /out/web \
- && dotnet publish src/YourFeed.Collector -c Release -o /out/collector
+COPY --from=ui /src/src/MyFeed.Web/wwwroot src/MyFeed.Web/wwwroot
+RUN dotnet publish src/MyFeed.Web -c Release -o /out/web \
+ && dotnet publish src/MyFeed.Collector -c Release -o /out/collector
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 # A process that crashes as the first one in a container can't end itself, so the container would hang.
