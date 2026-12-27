@@ -72,6 +72,7 @@ This is the first slice of the product. It is plain, but it is deployed, signed 
 - .NET 10. One image with two entry points: the web app, and the collector as a console program that runs to completion. The UI is React and TypeScript, built into the web app and served by it.
 - The web app is a Container App that scales from zero to **at most one** replica. The collector is a scheduled Container Apps job, every two hours. Job schedules are evaluated in UTC. The collector has no public address.
 - The image lives in GitHub's container registry, which is currently free. A private image needs an access token stored as a registry secret. If the token expires, the app cannot start from zero, so the deployment notes record its expiry date and how to renew it.
+- *Changed in December 2026:* the web app no longer sleeps (story 38). One replica always runs, because fast starts matter more than the few dollars a month.
 - *Changed in December 2026:* everyone has a feed and keys of their own, entered in the app; see the settings spec.
 - Secrets live in Key Vault. The app and the job read them with a managed identity. The Google client secret and the registry token also have to be platform secrets. Microsoft documents Key Vault references for apps but not for jobs, so the job reads Key Vault from code.
 - Target for Azure: about $2 a month, with a budget alert at $10.

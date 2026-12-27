@@ -142,7 +142,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
       )
     }
     template: {
-      scale: { minReplicas: 0, maxReplicas: 1 }
+      scale: { minReplicas: 1, maxReplicas: 1 } // always one, so that the first page is fast
       containers: [
         {
           name: 'web'

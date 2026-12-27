@@ -24,12 +24,12 @@ Needed for both ways. Create a Google OAuth client at https://console.cloud.goog
 1. Choose the Azure subscription (a personal one, not an employer's) and create a resource group. Register the resource providers once with your own account, because GitHub's identity has no rights on the subscription: `for p in App OperationalInsights Storage KeyVault ManagedIdentity Consumption; do az provider register -n Microsoft.$p; done`
 2. Create an Entra app registration with a federated credential for this repository's `production` environment, with Owner on the resource group (role assignments need it).
 3. Create the Google OAuth client, steps 1 to 3 above.
-4. If the image is private, create a GitHub token (classic, `read:packages`). **Write its expiry here: ________.** When it expires, the app cannot start from zero. To renew: create a new one, replace the `REGISTRY_TOKEN` secret, run the Deploy workflow.
+4. If the image is private, create a GitHub token (classic, `read:packages`). **Write its expiry here: ________.** When it expires, a new copy of the app and the collector cannot start. To renew: create a new one, replace the `REGISTRY_TOKEN` secret, run the Deploy workflow.
 5. In GitHub, create the environment `production` with the variables and secrets listed under "What you supply" in [Deployment architecture](../../docs/deployment-architecture.md).
 6. Run the Deploy workflow. Do step 4 of Google sign-in, sign in, and confirm which identity header carries the email; write it into [sign-in](sign-in.md). Go through the setup, where you enter your own Claude key, and then approve everyone else in the app.
 
 ## Facts
-- The web app runs zero to one replica. The collector job runs every two hours (UTC) with a 90-minute limit and no retry.
+- The web app always runs exactly one replica (`minReplicas: 1`), so that it opens fast. It is billed all month, mostly at the idle rate. The collector job runs every two hours (UTC) with a 90-minute limit and no retry.
 - Storage has versioning, a 14-day rule for old versions, no shared keys and no hierarchical namespace.
 - Nobody's Claude key or X token is part of the deployment. People enter them in the app, which keeps them in Key Vault with the managed identity ([Settings](settings.md)). The registry token and Google secret are platform secrets.
 - A budget warns by email at $5 and $10.

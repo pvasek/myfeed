@@ -19,7 +19,7 @@ Only addresses on the configured allowlist get in. Others see a "not allowed" pa
 - [x] The app refuses to start with the bypass enabled in Azure or outside development
 - [x] A request that changes data from another origin is refused
 - [x] Pages carry a strict content security policy, and the page offers sign-out
-- [ ] (Owner) A second Google account is refused on the deployed app, and sign-in survives the app going to sleep
+- [ ] (Owner) A second Google account is refused on the deployed app, and sign-in survives a restart of the app
 - [x] The behaviour is documented under `agents/specs/`
 
 ## Blocked by

@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "7805614334369849356"
+      "templateHash": "3303954201289715021"
     }
   },
   "parameters": {
@@ -259,7 +259,7 @@
         },
         "template": {
           "scale": {
-            "minReplicas": 0,
+            "minReplicas": 1,
             "maxReplicas": 1
           },
           "containers": [
