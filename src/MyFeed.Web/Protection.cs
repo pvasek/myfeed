@@ -12,7 +12,8 @@ public static class Protection
         var headers = context.Response.Headers;
         headers.ContentSecurityPolicy = Policy;
         headers.XContentTypeOptions = "nosniff";
-        headers["Referrer-Policy"] = "no-referrer";
+        // Other sites learn nothing. Our own must get it: sign-in in Container Apps answers a POST without a Referer with an empty 403.
+        headers["Referrer-Policy"] = "same-origin";
         // Otherwise a browser may show its kept copy of a page to someone who was removed. Pictures say otherwise themselves.
         headers.CacheControl = "no-cache";
 
