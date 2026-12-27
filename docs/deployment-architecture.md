@@ -9,7 +9,7 @@ The steps to set up either are in [Deployment](../agents/specs/deployment.md).
 
 ## Overview
 
-One container image runs as two programs. The **web app** shows the feed and sleeps when nobody reads. The **collector** wakes up every two hours and goes through everyone's feeds: it reads the sources, lets Claude sort and summarize, and stores the result. They never call each other: they share files in Blob Storage. There is no database server.
+One container image runs as two programs. The **web app** shows the feed and is always running, so that it opens fast. The **collector** wakes up every two hours and goes through everyone's feeds: it reads the sources, lets Claude sort and summarize, and stores the result. They never call each other: they share files in Blob Storage. There is no database server.
 
 Everyone with access has a feed of their own, in their own folder of the storage, and pays for Claude and X with their own keys. They enter those in the app, so no Claude or X key is part of the deployment ([Settings and setup](../agents/specs/settings.md)).
 
@@ -24,7 +24,7 @@ flowchart LR
   subgraph rg["Azure resource group"]
     subgraph env["Container Apps"]
       auth["Built-in sign-in"]
-      web["<b>Web app</b><br/>asleep when unused"]
+      web["<b>Web app</b><br/>always running"]
       job["<b>Collector job</b><br/>every 2 hours"]
     end
     blob[("<b>Blob Storage</b><br/>all data")]
@@ -91,7 +91,7 @@ These parts live outside the group:
 | Resource | Name | What it is for | Settings that matter |
 |---|---|---|---|
 | Container Apps environment | `myfeed` | The place where both programs run | Sends their output to Log Analytics |
-| Container app | `myfeed` | The web app | 0 to 1 copies, 0.25 CPU, 0.5 GB, HTTPS only |
+| Container app | `myfeed` | The web app | Always 1 copy, 0.25 CPU, 0.5 GB, HTTPS only |
 | Sign-in settings | part of the web app | Google sign-in before any request reaches the app | Google only; a sign-in lasts 30 days |
 | Container Apps job | `myfeed-collector` | Collecting and everything Claude does ahead of time | `0 */2 * * *` in UTC, 0.5 CPU, 1 GB, at most 90 minutes for everyone's feeds together, no retry |
 | Storage account | `myfeed…` | All data: the list of approved people, and a folder for each person with items, stories, pictures and settings | One private container `data`; no shared keys; replaced files are kept for 14 days |
@@ -105,7 +105,7 @@ The app runs in at most one copy because it is made for a few readers, not becau
 ## How it works
 
 ### Someone opens the app
-1. The request reaches Container Apps. If the web app is asleep, it is started first, so the first page takes longer.
+1. The request reaches Container Apps and goes to the web app, which is always running.
 2. The built-in sign-in runs beside the app and sees every request first. Whoever isn't signed in goes to Google.
 3. The app gets the verified email. It lets in the administrator and approved people and refuses everyone else ([Sign-in](../agents/specs/sign-in.md)).
 4. Someone new is led through a short setup: Claude key, sources, topics, X.
@@ -161,7 +161,7 @@ The workflow adds the image and the registry user itself.
 
 ## Costs
 
-Every resource is billed by use, and none has a fixed monthly price in this setup. Container Apps includes [180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month](https://learn.microsoft.com/en-us/azure/container-apps/billing) for free in each subscription, and a sleeping app costs nothing. With its size and schedule, the collector alone stays within that as long as a run, for everyone together, takes less than about 16 minutes on average. Real costs are unknown until the first month has passed. Claude and X are billed to everyone's own accounts, with limits that each person sets in the app.
+Every resource is billed by use, and none has a fixed monthly price in this setup. The largest steady part is the web app, because one copy of it always runs. Container Apps includes [180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month](https://learn.microsoft.com/en-us/azure/container-apps/billing) for free in each subscription. The web app alone uses more than that: about 660,000 vCPU-seconds and 1.3 million GiB-seconds a month. While it does nothing, Azure charges a lower idle rate, but only when it handles no request, uses less than 0.01 CPU and receives less than 1,000 bytes a second. The collector always pays the full rate. Real costs are unknown until the first month has passed. Claude and X are billed to everyone's own accounts, with limits that each person sets in the app.
 
 ## Known gaps
 
@@ -169,4 +169,4 @@ Every resource is billed by use, and none has a fixed monthly price in this setu
 - **Data doesn't move by itself.** A new deployment starts empty. Copying existing data into the storage account still has to be prepared.
 - **Sign-in is unproven.** Microsoft doesn't document how Google's verified email arrives. If it differs from what the app expects, the app refuses everyone until it is adjusted.
 - **No backup outside the storage account.** Replaced files are kept for 14 days; that doesn't cover logs that are only added to, or the loss of the whole group.
-- **The registry token expires**, if the image is private. After that the app can't start from zero until the token is replaced.
+- **The registry token expires**, if the image is private. After that a new copy of the app and the collector can't start until the token is replaced.
