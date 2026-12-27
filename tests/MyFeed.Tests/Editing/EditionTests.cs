@@ -146,6 +146,55 @@ public sealed partial class EditionTests : IDisposable
         Assert.Equal(["a", "b+c"], (await Editions()).Select(Shape));
     }
 
+    private Task<bool> BuildNow() => new EditionStage(_world.Store, _world.Steps, _world.Clock, _local).BuildNowAsync();
+
+    [Fact]
+    public async Task An_edition_that_is_asked_for_does_not_wait_for_its_time_and_the_regular_one_still_comes()
+    {
+        Claude(new Told(null, ["a"]));
+        await Yesterday();
+        await Kept("a");
+        Assert.True(await BuildNow());
+        Assert.Equal("editions/2026-11-28T0400.json", (await _world.Store.ListAsync(Documents.EditionsFolder))[^1]);
+
+        Claude(new Told(null, ["b"]));
+        await Kept("b"); Go(6); await Build();
+        Assert.Equal(["", "a", "b"], (await Editions()).Select(Shape));
+    }
+
+    [Fact]
+    public async Task An_edition_that_is_asked_for_after_the_time_is_the_one_of_that_day()
+    {
+        Claude(new Told(null, ["a"]));
+        await Yesterday();
+        await Kept("a"); Go(9);
+        Assert.True(await BuildNow());
+        await Kept("b"); Go(11); await Build();
+        Assert.Equal(["", "a"], (await Editions()).Select(Shape));
+    }
+
+    [Fact]
+    public async Task Another_edition_can_be_asked_for_when_the_day_has_one_even_in_the_same_minute()
+    {
+        Claude(new Told(null, ["a"]));
+        await Kept("a");
+        Assert.True(await BuildNow());
+        Claude(new Told(null, ["b"]));
+        await Kept("b");
+        Assert.True(await BuildNow());
+        Assert.Equal(["a", "b"], (await Editions()).Select(Shape));
+    }
+
+    [Fact]
+    public async Task Without_anything_new_no_edition_is_built_when_asked_for()
+    {
+        Claude(new Told(null, ["a"]));
+        await Kept("a");
+        await BuildNow();
+        Assert.False(await BuildNow());
+        Assert.Single(await Editions());
+    }
+
     [Fact]
     public async Task Everyone_chooses_the_time_of_their_edition()
     {

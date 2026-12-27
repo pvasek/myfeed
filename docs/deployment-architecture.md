@@ -9,7 +9,7 @@ The steps to set up either are in [Deployment](../agents/specs/deployment.md).
 
 ## Overview
 
-One container image runs as two programs. The **web app** shows the feed and is always running, so that it opens fast. The **collector** wakes up every two hours and goes through everyone's feeds: it reads the sources, lets Claude sort and summarize, and stores the result. They never call each other: they share files in Blob Storage. There is no database server.
+One container image runs as two programs. The **web app** shows the feed and is always running, so that it opens fast. The **collector** wakes up every two hours and goes through everyone's feeds: it reads the sources, lets Claude sort and summarize, and stores the result. They never call each other: they share files in Blob Storage. When someone presses **Build now**, the web app itself does the collector's main work for that person. There is no database server.
 
 Everyone with access has a feed of their own, in their own folder of the storage, and pays for Claude and X with their own keys. They enter those in the app, so no Claude or X key is part of the deployment ([Settings and setup](../agents/specs/settings.md)).
 
@@ -36,6 +36,7 @@ flowchart LR
   google -->|verified email| auth
   auth --> web
   sources --->|new posts| job
+  sources -.->|Build now| web
   web <-->|files| blob
   job <-->|files| blob
   web <-->|full summaries,<br/>questions| claude
@@ -109,13 +110,18 @@ The app runs in at most one copy because it is made for a few readers, not becau
 2. The built-in sign-in runs beside the app and sees every request first. Whoever isn't signed in goes to Google.
 3. The app gets the verified email. It lets in the administrator and approved people and refuses everyone else ([Sign-in](../agents/specs/sign-in.md)).
 4. Someone new is led through a short setup: Claude key, sources, topics, X.
-5. Pages come from the reader's own files, which are already stored. Claude is called, with the reader's own key, only when a story is opened for the first time or a question is asked.
+5. Pages come from the reader's own files, which are already stored. Claude is called, with the reader's own key, only when a story is opened for the first time, a question is asked or an edition is built by hand.
 
 ### Every two hours
 1. The job starts and goes through the administrator and the approved people, one after the other. What fails for one doesn't stop the others.
 2. For each, it takes a lease on their feed. If another run holds it, that feed is left to the other run.
 3. It reads their sources, and Claude screens what is new, with their key. Once a day, at the hour they chose, Claude also groups and ranks it into the daily edition and summarizes it.
 4. It writes the results to their folder. The web app shows them with the next request.
+
+### Someone presses "Build now"
+1. The web app takes the same lease on their feed as the collector would. If a run holds it, the page says so.
+2. In the background it reads their sources, screens what is new, and builds an edition and its short summaries.
+3. A new version of the web app ends a build that is under way. What it had stored is kept, and the next run goes on from there.
 
 ### A new version
 

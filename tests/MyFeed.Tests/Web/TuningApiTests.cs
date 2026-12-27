@@ -160,6 +160,7 @@ public sealed class TuningApiTests : IDisposable
     [InlineData("POST", "/api/sources/remove-dead")]
     [InlineData("POST", "/api/tuning/topics")]
     [InlineData("PUT", "/api/tuning/limit")]
+    [InlineData("POST", "/api/edition/build")]
     public async Task Every_change_needs_the_apps_own_origin(string method, string path) =>
         Assert.Equal(HttpStatusCode.Forbidden, (await _app.CreateClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { }) })).StatusCode);
 

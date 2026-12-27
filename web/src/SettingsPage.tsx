@@ -5,7 +5,7 @@ import { dollars, plural } from './text';
 import { DailyEdition, LearnedList, Length, Models, NumberBox, Topics, type TuningData } from './Tuning';
 import type { Keys } from './types';
 
-export function SettingsPage() {
+export function SettingsPage({ onBuilt }: { onBuilt: () => void }) {
   const keys = useApi<Keys>('/api/keys');
   const tuning = useApi<TuningData>('/api/tuning');
   const { error, change } = useChange();
@@ -33,7 +33,7 @@ export function SettingsPage() {
       {t && (
         <>
           <Topics topics={t.topics} change={doing} />
-          <DailyEdition hour={t.editionHour} change={doing} />
+          <DailyEdition hour={t.editionHour} change={doing} onBuilt={onBuilt} />
           <Length key={t.perPerson} howMuch={t.howMuch} perPerson={t.perPerson} change={doing} />
           <LearnedList learned={t.learned} change={doing} />
         </>

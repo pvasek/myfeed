@@ -25,6 +25,7 @@ Every request to a source goes through one module.
 - A channel that asked to be left alone is skipped until then, at most seven days. A failure to read affects only that channel; a failure to store ends the run.
 - Items are logged by day of collection (UTC). The list in the app groups them by day of publication in the configured time zone.
 - **One run at a time** for each person. A run takes a 60-second lease and renews it every 20 seconds. A run that can't take it exits without doing anything. A run that loses it is stopped.
+- **Build now** ([Settings](settings.md)) is a run in the web app, for one person and under the same lease: collect, screen, get the articles, build the edition and write the short summaries. Learning, counts and looking for people and new addresses are left to the regular run.
 
 ## Import
 `import <folder>` reads `subscriptions.opml` from the seed folder, which is outside the repository. Feeds become channels with their title and folder labels. Addresses that differ only in scheme, `www`, default port, fragment or trailing slash are the same channel. Repeating the import adds nothing; a damaged file changes nothing; entries that aren't web addresses are skipped and counted.

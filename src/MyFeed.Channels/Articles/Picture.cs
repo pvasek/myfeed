@@ -8,8 +8,16 @@ public static class Picture
     private const int MaxWidth = 800, MaxHeight = 1200, MinSide = 60;
     private const long MaxPixels = 40_000_000;
 
+    // One at a time: a large picture takes 160 MB while it is decoded, and the web app has 512.
+    private static readonly Lock One = new();
+
     /// <summary>A JPEG of bounded size, or nothing when the content isn't a usable picture.</summary>
     public static byte[]? ToJpeg(byte[] content)
+    {
+        lock (One) return Reencode(content);
+    }
+
+    private static byte[]? Reencode(byte[] content)
     {
         using var codec = SKCodec.Create(new MemoryStream(content));
         if (codec is null) return null;

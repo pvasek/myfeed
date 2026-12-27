@@ -85,17 +85,33 @@ describe('a new person', () => {
     expect(rows).toEqual([
       expect.stringMatching(/^Claude.*No key yet/), expect.stringMatching(/^Sources.*2 sources/), expect.stringMatching(/^Topics.*1 topic/), expect.stringMatching(/^X.*Not used/)]);
     expect(within(list).getByRole('link', { name: 'Add a key' }).getAttribute('href')).toBe('/welcome');
+    expect(await screen.findByRole('button', { name: 'Build now' })).toBeTruthy();
   });
 
   test('finishes, and then has the front page', async () => {
     const { server } = show('/welcome/ready');
     await step('Ready');
+    await screen.findByRole('button', { name: 'Open your feed' });
+    expect(screen.queryByRole('button', { name: 'Build now' })).toBeNull(); // nothing to read yet
     server.answers['/api/me'] = { ...me, isSetUp: true };
     await userEvent.click(await screen.findByRole('button', { name: 'Open your feed' }));
     expect(await screen.findByText(/no edition yet/i)).toBeTruthy();
     expect(server.sentTo('/api/me/setup').length).toBe(1);
     expect(window.location.pathname).toBe('/');
   });
+
+  test('can build the first edition there and read it', async () => {
+    const { server } = show('/welcome/ready', { '/api/sources': sources({ others: [channel('a')] }) });
+    const button = await screen.findByRole('button', { name: 'Build now' });
+    server.answers['/api/edition/build'] = { state: 'Running' };
+    await userEvent.click(button);
+    await screen.findByRole('button', { name: 'Building…' });
+    server.answers['/api/edition/build'] = { state: 'Built' };
+    server.answers['/api/front'] = front([tile('first')]);
+    server.answers['/api/me'] = { ...me, isSetUp: true }; // because there is an edition
+    await userEvent.click(await screen.findByRole('link', { name: 'Read it' }, { timeout: 4500 }));
+    expect(await screen.findByRole('link', { name: 'Story first' })).toBeTruthy();
+  }, 10000);
 
   test('can leave it for later', async () => {
     const { server } = show();
