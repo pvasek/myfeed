@@ -210,6 +210,15 @@ describe('left out', () => {
     expect(within(box).getAllByText(/in the next edition/).length).toBe(2);
   });
 
+  test('one whose original was opened is marked', async () => {
+    const linked = leftOut.map((i) => ({ ...i, link: `https://example.com/${i.itemId}` }));
+    open('/', { '/api/front': front([tile('a')], { leftOut: linked }), 'POST /api/items/x/open': { storyId: null } });
+    const box = await screen.findByRole('region', { name: 'Left out' });
+    await userEvent.click(within(box).getByRole('button', { name: /Show all 3/ }));
+    await userEvent.click(within(box).getByRole('link', { name: 'Buy now' }));
+    await waitFor(() => expect(within(box).getAllByText(/· Read/).length).toBe(1));
+  });
+
   test('there is no tile when nothing was left out', async () => {
     open('/', { '/api/front': front([tile('a')]) });
     await tileOf('Story a');

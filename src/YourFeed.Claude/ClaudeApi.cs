@@ -1,20 +1,38 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Anthropic;
+using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
-using Microsoft.Extensions.Configuration;
+using Anthropic.Models.Models;
 using YourFeed.Core.Asking;
 
 namespace YourFeed.Claude;
 
+/// <summary>The official SDK with somebody's key.</summary>
+public sealed class ClaudeKeys(string? baseUrl = null) : IClaudeKeys
+{
+    public IClaudeApi Open(string? key) => key is null ? new NoClaude() : new ClaudeApi(key, baseUrl);
+
+    public async Task<bool> AcceptsAsync(string key, CancellationToken ct = default)
+    {
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        soon.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            await ClaudeApi.ClientFor(key, baseUrl).Models.List(new ModelListParams { Limit = 1 }, soon.Token);
+            return true;
+        }
+        catch (Exception e) when (e is AnthropicUnauthorizedException or AnthropicForbiddenException) { return false; }
+        catch (Exception) when (!ct.IsCancellationRequested) { return true; }
+    }
+}
+
 /// <summary>The Claude API through the official SDK.</summary>
 public sealed class ClaudeApi(string apiKey, string? baseUrl = null) : IClaudeApi
 {
-    /// <summary>Uses <c>Claude:ApiKey</c>. Without one, or with the placeholder still in its place, Claude is never called.</summary>
-    public static IClaudeApi Open(IConfiguration configuration) =>
-        configuration["Claude:ApiKey"]?.Trim() is { Length: > 0 } key && !key.StartsWith('<') ? new ClaudeApi(key) : new NoClaude();
+    private readonly AnthropicClient _client = ClientFor(apiKey, baseUrl);
 
-    private readonly AnthropicClient _client = baseUrl is null
+    internal static AnthropicClient ClientFor(string apiKey, string? baseUrl) => baseUrl is null
         ? new AnthropicClient { ApiKey = apiKey }
         : new AnthropicClient { ApiKey = apiKey, BaseUrl = baseUrl };
 

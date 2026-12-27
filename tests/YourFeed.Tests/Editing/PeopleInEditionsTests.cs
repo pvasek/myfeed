@@ -107,6 +107,7 @@ public sealed class PeopleInEditionsTests : IDisposable
         Assert.Single(await _world.Store.ListAsync(Documents.EditionsFolder));
         var placed = (await _world.Store.ReadAsync<PlacedItems>(Documents.Placed))!.Value.Items;
         Assert.Equal(placed["t1"].StoryId, placed["t2"].StoryId);
+        Assert.Equal(placed["t1"].At, placed["t2"].Since); // so it is read when the first one is
     }
 
     [Fact]

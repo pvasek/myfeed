@@ -76,6 +76,7 @@ Each implements the channel reader interface from PRD 1 and uses safe fetch.
 - The title is the post's first sentence, shortened. Cross-posts are recognised by author and near-identical text within 24 hours. Coverage counts people, so two channels of one person count once.
 
 ### Resolver
+- *Changed in December 2026:* one box recognises what is added, strong matches that work are followed without asking, and accounts that no longer work are put aside; see the sources spec.
 - Takes a handle and optional name or site, and returns suggestions. **Without X there is no profile to read a name, bio or website from**, so a handle alone is often not enough. Candidates come from three places:
   1. Direct lookups: Bluesky search and likely handles, a set of Mastodon instances, and known mirror naming patterns.
   2. Claude: Opus is asked who the handle probably is and for up to five likely sites or feeds. These are guesses, and each is fetched and checked before it's shown.

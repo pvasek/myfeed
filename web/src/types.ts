@@ -2,14 +2,15 @@ export type TileData = {
   storyId: string; title: string; subtitle: string; topic: string; posts: number; developing: boolean; needsAction: boolean;
   outlets: string[]; image: string | null; link: string | null; newest: string; isUpdated: boolean; isRead: boolean;
 };
-export type LeftOutItem = { itemId: string; title: string; link: string | null; outlet: string; reason: string; category: string; isKept: boolean };
+export type LeftOutItem = { itemId: string; title: string; link: string | null; outlet: string; reason: string; category: string; isKept: boolean; isRead: boolean };
 export type DayInMenu = { date: string; stories: number };
 export type FrontData = { tiles: TileData[]; leftOut: LeftOutItem[]; newest: string | null; canUndo: boolean; saved: number; days: DayInMenu[] };
 export type DayData = {
   date: string; tiles: TileData[];
-  items: { id: string; title: string; link: string | null; outlet: string; published: string; storyId: string | null }[];
+  items: { id: string; title: string; link: string | null; outlet: string; published: string; storyId: string | null; isRead: boolean }[];
 };
-export type Source = { outlet: string; title: string; link: string | null; excerpt: string; published: string; isPost: boolean; isNew: boolean };
+/** `isRead` says that the original was opened. */
+export type Source = { itemId: string; outlet: string; title: string; link: string | null; excerpt: string; published: string; isPost: boolean; isNew: boolean; isRead: boolean };
 export type StoryData = {
   id: string; title: string; subtitle: string; topic: string; developing: boolean; needsAction: boolean; image: string | null; updated: string;
   summary: string | null; fromExcerpts: boolean; isSaved: boolean; sources: Source[];
@@ -25,4 +26,6 @@ export type ExplainerData = {
 export type SavedData = { stories: { id: string; title: string; subtitle: string; topic: string; image: string | null; updated: string; isRead: boolean; posts: number; outlets: string[] }[] };
 export type Spending = { total: number; limit: number; limitReached: boolean; steps: { step: string; calls: number; cost: number }[] };
 /** Who is reading. Nobody signs in on the laptop. */
-export type Me = { email: string | null; isAdministrator: boolean; isSignedIn: boolean };
+export type Me = { isSetUp: boolean; email: string; isAdministrator: boolean; isSignedIn: boolean };
+/** The reader's own keys, of which only the ends are known here. */
+export type Keys = { claude: { ending: string } | null; x: { ending: string } | null };

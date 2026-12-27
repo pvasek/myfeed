@@ -17,7 +17,7 @@ using YourFeed.Storage;
 
 namespace YourFeed.Collector;
 
-/// <summary>What the collector program can do.</summary>
+/// <summary>What the collector program can do for one person.</summary>
 public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi claude, TimeProvider clock, LocalTime local, TextWriter output, TextReader? input = null, string? xToken = null)
 {
     public async Task<int> RunAsync(string[] args, CancellationToken ct = default)
@@ -35,10 +35,10 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
                     await new SummaryStage(store, steps, clock).RunAsync(token);
                     await new LearnStage(store, steps, clock).RunAsync(token);
                     await new CountStage(store, clock).RunAsync(token);
-                    var (resolver, desk) = (new Resolver(web, store, steps, clock, Resolver.KnownInstances), new SuggestionDesk(store, clock));
-                    await new ResolveStage(resolver, desk).RunAsync(token);
+                    var (resolver, desk) = (new Resolver(web, store, steps, Resolver.KnownInstances), new SuggestionDesk(store, clock));
+                    await new ResolveStage(resolver, desk, xToken is not null).RunAsync(token);
                     await new NewAddressStage(web, store, clock).RunAsync(token);
-                    await new RecheckStage(web, store, resolver, desk, clock).RunAsync(token);
+                    await new RecheckStage(web, store, resolver, desk, clock, xToken is not null).RunAsync(token);
                     await output.WriteLineAsync($"{summary.NewItems} new item{(summary.NewItems == 1 ? "" : "s")}.");
                 }, ct);
                 if (!ran) await output.WriteLineAsync("Another run is already running.");
@@ -63,7 +63,7 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
                 return await CheckResolverAsync(folder, ct);
 
             default:
-                await output.WriteLineAsync("Commands:\n  run              Collect from every channel once.\n  import <folder>  Add the starting data in a folder.\n  report <place>   Record how every channel answers from here.\n  compare <a> <b>  List channels that work in only one of two reports.\n  check-resolver <folder>  Compare what the resolver finds with the checked table, without saving.\n  replay <from> <to> <folder>  Rebuild the editions of some days into an empty folder.");
+                await output.WriteLineAsync("Commands, for the administrator unless they start with --user <address>:\n  run              Collect from every channel once, for everyone.\n  import <folder>  Add the starting data in a folder.\n  report <place>   Record how every channel answers from here.\n  compare <a> <b>  List channels that work in only one of two reports.\n  check-resolver <folder>  Compare what the resolver finds with the checked table, without saving.\n  replay <from> <to> <folder>  Rebuild the editions of some days into an empty folder.");
                 return 64;
         }
     }
@@ -167,7 +167,7 @@ public sealed class Commands(IDocumentStore store, IWebFetcher web, IClaudeApi c
 
         // An empty store of its own, so that nothing known keeps a suggestion from being made, and nothing is saved.
         var empty = new FolderDocumentStore(Path.Combine(Path.GetTempPath(), "yourfeed-check-" + Guid.NewGuid().ToString("n")));
-        var resolver = new Resolver(web, empty, new ClaudeSteps(claude, store, clock), clock, Resolver.KnownInstances);
+        var resolver = new Resolver(web, empty, new ClaudeSteps(claude, store, clock), Resolver.KnownInstances);
         var found = new System.Collections.Concurrent.ConcurrentBag<Suggestion>();
         await Parallel.ForEachAsync(PeopleImport.HandlesIn(table), new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (handle, token) =>
         {

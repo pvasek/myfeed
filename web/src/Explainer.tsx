@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ask } from './api';
+import { Original } from './opened';
 import type { ExplainerData, Source, StoryData } from './types';
 
 /**
@@ -33,7 +34,7 @@ export function Summary({ story }: { story: StoryData }) {
           : <><p>{story.sources[0]?.excerpt}</p><small className="meta">There is no summary yet. This is the start of the first source.</small></>}
         {short && story.fromExcerpts && <small className="meta">Written from excerpts: only excerpts of the sources were available.</small>}
       </div>
-      {only?.link && <a className="btn primary big" href={only.link} target="_blank" rel="noreferrer">Read at {only.outlet || 'the source'} ↗</a>}
+      {only?.link && <Original id={only.itemId} className="btn primary big" href={only.link}>Read at {only.outlet || 'the source'} ↗</Original>}
       <div aria-live="polite" className="writing">
         {state.isWriting && <p className="meta">{explainer ? 'This is being updated with the newest sources.' : 'The full summary is being written, and a better short one with it. This usually takes 10 to 20 seconds.'}</p>}
       </div>
@@ -100,7 +101,7 @@ function Cited({ text, sources }: { text: string; sources: Source[] }) {
     from = found.index + found[0].length;
     if (!source) continue;
     const name = `Source ${found[1]}: ${source.outlet}`;
-    parts.push(<sup key={found.index} className={isNext ? 'next' : undefined}>{source.link ? <a href={source.link} target="_blank" rel="noreferrer" aria-label={name} title={name}>{found[1]}</a> : found[1]}</sup>);
+    parts.push(<sup key={found.index} className={isNext ? 'next' : undefined}>{source.link ? <Original id={source.itemId} href={source.link} aria-label={name} title={name}>{found[1]}</Original> : found[1]}</sup>);
   }
   parts.push(text.slice(from));
   return <>{parts}</>;

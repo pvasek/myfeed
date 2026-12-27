@@ -6,7 +6,7 @@ using YourFeed.Storage;
 
 namespace YourFeed.Tests.Editing;
 
-/// <summary>The clock starts at 04:00 UTC, which is 05:00 in Berlin. Slots are 06:00, 12:00 and 18:00 there.</summary>
+/// <summary>The clock starts at 04:00 UTC, which is 05:00 in Berlin. Unless changed, the edition is due at 06:00 there.</summary>
 public sealed partial class EditionTests : IDisposable
 {
     private readonly EditingWorld _world = new();
@@ -97,15 +97,20 @@ public sealed partial class EditionTests : IDisposable
         Assert.Equal("Story of a", story.Title);
     }
 
+    /// <summary>An edition of the day before, so that its slot isn't still open.</summary>
+    private Task Yesterday() => _world.Store.TryCreateAsync(Documents.Edition(new DateTimeOffset(2026, 11, 27, 5, 0, 0, TimeSpan.Zero)), Edition.Empty);
+
+    private Task At(int hour) => _world.Store.UpdateAsync<YourFeed.Core.Tuning.Preferences>(Documents.Preferences, p => (p ?? new()) with { EditionHour = hour });
+
     [Theory]
     [InlineData(5, 0)]
     [InlineData(6, 1)]
     [InlineData(11, 1)]
-    public async Task An_edition_is_built_once_a_slot_has_passed(int hour, int editions)
+    [InlineData(23, 1)]
+    public async Task An_edition_is_built_once_its_time_has_passed(int hour, int editions)
     {
         Claude(new Told(null, ["a"]));
-        // An edition of the evening before, so that the slot of that evening isn't still open.
-        await _world.Store.TryCreateAsync(Documents.Edition(new DateTimeOffset(2026, 11, 27, 17, 0, 0, TimeSpan.Zero)), Edition.Empty);
+        await Yesterday();
         await Kept("a");
         Go(hour);
 
@@ -126,16 +131,46 @@ public sealed partial class EditionTests : IDisposable
     }
 
     [Fact]
-    public async Task There_is_one_edition_per_slot_and_the_next_holds_what_came_later()
+    public async Task There_is_one_edition_a_day_and_the_next_holds_everything_that_came_since_together()
     {
         Claude(new Told(null, ["a"]));
         await Kept("a"); Go(6); await Build();
-        await Kept("b"); Go(8); await Build();
+        await Kept("b"); Go(12); await Build();
+        await Kept("c"); Go(18); await Build();
+        Assert.Single(await Editions());
+        Assert.Single(_world.Claude.CallsTo(Step.Edition));
+
+        Claude(new Told(null, ["b", "c"]));
+        Go(6, days: 1); await Build();
+
+        Assert.Equal(["a", "b+c"], (await Editions()).Select(Shape));
+    }
+
+    [Fact]
+    public async Task Everyone_chooses_the_time_of_their_edition()
+    {
+        Claude(new Told(null, ["a"]));
+        await At(18);
+        await _world.Store.TryCreateAsync(Documents.Edition(new DateTimeOffset(2026, 11, 27, 17, 0, 0, TimeSpan.Zero)), Edition.Empty);
+        await Kept("a");
+        Go(17); await Build();
+        Assert.Single(await Editions());
+
+        Go(18); await Build();
+        Assert.Equal("editions/2026-11-28T1700.json", (await _world.Store.ListAsync(Documents.EditionsFolder))[^1]);
+    }
+
+    [Fact]
+    public async Task Another_time_counts_from_its_next_moment_and_builds_nothing_for_the_past()
+    {
+        Claude(new Told(null, ["a"]));
+        await Kept("a"); Go(6); await Build();
+        await Kept("b"); await At(9);
+        Go(8); await Build();
         Assert.Single(await Editions());
 
         Claude(new Told(null, ["b"]));
-        Go(12); await Build();
-
+        Go(9); await Build();
         Assert.Equal(["a", "b"], (await Editions()).Select(Shape));
     }
 
@@ -167,7 +202,7 @@ public sealed partial class EditionTests : IDisposable
         await Kept("a"); Go(6);
         Claude(new Told(null, ["a"], "The story"));
         await Build();
-        await Kept("b"); Go(12);
+        await Kept("b"); Go(6, days: 1);
         Claude(new Told(1, ["b"], "The story, continued"));
         await Build();
 
@@ -245,7 +280,7 @@ public sealed partial class EditionTests : IDisposable
     {
         await Kept("a"); await LeftOut("ad", "Marketing"); Go(6);
         Claude(new Told(null, ["a"])); await Build();
-        await Kept("b"); Go(12);
+        await Kept("b"); Go(6, days: 1);
         Claude(new Told(null, ["b"])); await Build();
 
         Assert.Empty((await Editions())[1].LeftOut);
@@ -290,7 +325,7 @@ public sealed partial class EditionTests : IDisposable
     {
         await Kept("a"); await LeftOut("ad", "Marketing"); Go(6);
         Claude(new Told(null, ["a"])); await Build();
-        await KeptByReader("ad"); Go(12);
+        await KeptByReader("ad"); Go(6, days: 1);
         Claude(new Told(null, ["ad"])); await Build();
 
         var editions = await Editions();
@@ -303,9 +338,9 @@ public sealed partial class EditionTests : IDisposable
     {
         await Kept("a"); await LeftOut("ad", "Marketing"); Go(6);
         Claude(new Told(null, ["a"])); await Build();
-        await KeptByReader("ad"); Go(12);
+        await KeptByReader("ad"); Go(6, days: 1);
         Claude(new Told(null, ["ad"])); await Build();
-        Go(18); await Build();
+        Go(6, days: 2); await Build();
 
         Assert.Equal(2, (await Editions()).Count);
     }

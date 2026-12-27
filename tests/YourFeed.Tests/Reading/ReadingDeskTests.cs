@@ -137,6 +137,91 @@ public sealed class ReadingDeskTests : IDisposable
         Assert.Equal(["b"], (await _store.ReadAsync<ReaderState>(Documents.ReaderState))!.Value.Read.Keys);
     }
 
+    // ---- Read items
+
+    /// <summary>What the edition stage and the collector write besides the edition.</summary>
+    private async Task Items(params (string Id, string? Story, int Hour)[] items)
+    {
+        await new ItemLog(_store).AppendAsync([.. items.Select(i => new Item(i.Id, "c", i.Id, "https://example.com/" + i.Id, "", At(5), At(5)))], At(5));
+        await _store.UpdateAsync<PlacedItems>(Documents.Placed, _ => new PlacedItems(items.ToDictionary(i => i.Id, i => new PlacedItems.Place(i.Story, At(i.Hour)))));
+    }
+
+    private async Task<string> ReadItems() =>
+        string.Join(" ", (await Desk.DayAsync(new DateOnly(2026, 11, 28))).Items.Where(i => i.IsRead).Select(i => i.Id).Order());
+
+    [Fact]
+    public async Task Reading_a_story_reads_all_the_items_in_it_but_not_those_it_gains_later()
+    {
+        await Edition(6, 0, "a", "b"); await Edition(12, 0, "a+");
+        Go(13);
+        await Items(("a-6-0", "a", 6), ("a-12-0", "a", 12), ("b-6-0", "b", 6), ("out-6-0", null, 6));
+        Assert.Equal("", await ReadItems());
+        await Desk.OpenedAsync("a");
+        Assert.Equal("a-12-0 a-6-0", await ReadItems());
+
+        await Edition(18, 0, "a+");
+        await Items(("a-6-0", "a", 6), ("a-12-0", "a", 12), ("a-18-0", "a", 18));
+        Assert.Equal("a-12-0 a-6-0", await ReadItems());
+    }
+
+    [Fact]
+    public async Task An_article_that_only_repeats_what_was_read_is_read_too()
+    {
+        await Edition(6, 0, "a");
+        Go(7); await Desk.OpenedAsync("a");
+        await Items(("a-6-0", "a", 6), ("again", "a", 12));
+        await _store.UpdateAsync<PlacedItems>(Documents.Placed, p => new PlacedItems(p!.Items.ToDictionary(i => i.Key, i => i.Key == "again" ? i.Value with { Since = At(6) } : i.Value)));
+        Assert.Equal("a-6-0 again", await ReadItems());
+    }
+
+    [Fact]
+    public async Task Opening_an_original_reads_only_that_item()
+    {
+        await Edition(6, 0, "a"); await Edition(12, 0, "a+");
+        Go(13);
+        await Items(("a-6-0", "a", 6), ("a-12-0", "a", 12), ("out-6-0", null, 6));
+        Assert.Null(await Desk.OpenedItemAsync("a-6-0"));
+        Assert.Null(await Desk.OpenedItemAsync("out-6-0"));
+
+        Assert.Equal("a-6-0 out-6-0", await ReadItems());
+        var front = await Desk.FrontAsync();
+        Assert.Equal(("", "out-6-0"), (Read(front.Tiles), string.Join(" ", front.LeftOut.Where(i => i.IsRead).Select(i => i.Item.ItemId))));
+        Assert.Equal(["a-6-0"], (await Desk.StoryAsync("a"))!.Sources.Where(s => s.IsRead).Select(s => s.Source.ItemId));
+    }
+
+    [Fact]
+    public async Task A_story_is_read_once_the_last_of_its_originals_was_opened()
+    {
+        await Edition(6, 0, "a", "b"); await Edition(12, 0, "a+");
+        Go(13);
+        await Items(("a-6-0", "a", 6), ("a-12-0", "a", 12), ("b-6-0", "b", 6));
+        await Desk.OpenedItemAsync("a-6-0");
+        Assert.Equal("a", await Desk.OpenedItemAsync("a-12-0"));
+        Assert.Equal("a", await Desk.OpenedItemAsync("a-12-0"));
+        Assert.Equal("a", Read((await Desk.FrontAsync()).Tiles));
+        Assert.Equal([("open", "a")], (await _store.ReadLogAsync<ReaderEvent>(Documents.Events(_clock.GetUtcNow()))).Select(e => (e.Kind, e.Subject)));
+    }
+
+    [Fact]
+    public async Task Of_a_read_story_that_grew_only_the_new_original_is_missing()
+    {
+        await Edition(6, 0, "a"); Go(7);
+        await Desk.OpenedAsync("a");
+        await Edition(12, 0, "a+"); Go(13);
+        await Items(("a-6-0", "a", 6), ("a-12-0", "a", 12));
+        Assert.Equal("a", await Desk.OpenedItemAsync("a-12-0"));
+        Assert.Equal("a", Read((await Desk.FrontAsync()).Tiles));
+    }
+
+    [Fact]
+    public async Task Opened_originals_are_forgotten_after_ninety_days()
+    {
+        Go(7); await Desk.OpenedItemAsync("one");
+        Go(7, 91); await Desk.OpenedItemAsync("two");
+        await Desk.OpenedItemAsync("../state");
+        Assert.Equal(["two"], (await _store.ReadAsync<ReaderState>(Documents.ReaderState))!.Value.ReadItems.Keys);
+    }
+
     // ---- Since the last visit
 
     [Fact]

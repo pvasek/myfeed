@@ -1,30 +1,32 @@
 // Everything Your feed needs in one resource group. See agents/specs/deployment.md.
+// After a change, compile it for the "Deploy to Azure" button: az bicep build -f infra/main.bicep --outfile infra/azuredeploy.json
 targetScope = 'resourceGroup'
 
-param location string = resourceGroup().location
-@description('Image in GitHub\'s registry, with tag.')
-param image string
-param registryUser string
-@secure()
-param registryToken string
+@description('Client ID of your Google OAuth client.')
 param googleClientId string
+@description('Client secret of your Google OAuth client.')
 @secure()
 param googleClientSecret string
-@secure()
-param claudeApiKey string
-@secure()
-@description('Token of an app on X. Empty means X is not read.')
-param xBearerToken string = ''
 @description('Google account of the administrator, who approves everyone else in the app. Empty means nobody is the administrator.')
 param adminEmail string
-param budgetEmail string
+@description('Decides what 6:00 means, when the daily edition comes out.')
 param timeZone string = 'Europe/Berlin'
+@description('Gets an email when Azure costs pass $5 and $10 in a month.')
+param budgetEmail string = adminEmail
 @description('First day of the month of the first deployment, e.g. 2026-12-01. Keep it the same afterwards.')
-param budgetStart string
+param budgetStart string = '${utcNow('yyyy-MM')}-01'
+@description('Image in GitHub\'s registry, with tag.')
+param image string = 'ghcr.io/pvasek/myfeed:latest'
+@description('GitHub user who may read the image. Only for a private image.')
+param registryUser string = ''
+@description('GitHub token with read:packages. Only for a private image.')
+@secure()
+param registryToken string = ''
+param location string = resourceGroup().location
 
 var suffix = uniqueString(resourceGroup().id)
 var blobContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
-var secretsUser = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
+var secretsOfficer = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7')
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'yourfeed'
@@ -80,7 +82,7 @@ resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: { roleDefinitionId: blobContributor, principalId: identity.properties.principalId, principalType: 'ServicePrincipal' }
 }
 
-// ---- Secrets. The app and the job read them in code with the identity.
+// ---- Everyone's own keys. People enter them in the app, so it may also write and delete them.
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: 'yourfeed-${suffix}'
   location: location
@@ -90,20 +92,10 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enableRbacAuthorization: true
   }
 }
-resource claudeSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
-  parent: vault
-  name: 'Claude--ApiKey'
-  properties: { value: claudeApiKey }
-}
-resource xSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (!empty(xBearerToken)) {
-  parent: vault
-  name: 'X--BearerToken'
-  properties: { value: xBearerToken }
-}
 resource vaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: vault
   name: guid(vault.id, identity.id, 'secrets')
-  properties: { roleDefinitionId: secretsUser, principalId: identity.properties.principalId, principalType: 'ServicePrincipal' }
+  properties: { roleDefinitionId: secretsOfficer, principalId: identity.properties.principalId, principalType: 'ServicePrincipal' }
 }
 
 // ---- Containers
@@ -123,12 +115,15 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-var registries = [ { server: 'ghcr.io', username: registryUser, passwordSecretRef: 'registry-token' } ]
+// Anyone may fetch a public image, so it needs no token.
+var privateImage = !empty(registryToken)
+var registries = privateImage ? [ { server: 'ghcr.io', username: registryUser, passwordSecretRef: 'registry-token' } ] : []
 var settings = [
   { name: 'Storage__Blob', value: '${storage.properties.primaryEndpoints.blob}${data.name}' }
   { name: 'KeyVault', value: vault.properties.vaultUri }
   { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
   { name: 'TimeZone', value: timeZone }
+  { name: 'Auth__AdminEmail', value: adminEmail }
 ]
 
 resource web 'Microsoft.App/containerApps@2024-03-01' = {
@@ -141,10 +136,10 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
     configuration: {
       ingress: { external: true, targetPort: 8080, allowInsecure: false }
       registries: registries
-      secrets: [
-        { name: 'registry-token', value: registryToken }
-        { name: 'google-client-secret', value: googleClientSecret }
-      ]
+      secrets: concat(
+        [ { name: 'google-client-secret', value: googleClientSecret } ],
+        privateImage ? [ { name: 'registry-token', value: registryToken } ] : []
+      )
     }
     template: {
       scale: { minReplicas: 0, maxReplicas: 1 }
@@ -154,7 +149,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           image: image
           args: [ 'web' ]
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: concat(settings, [ { name: 'Auth__AdminEmail', value: adminEmail } ])
+          env: settings
         }
       ]
     }
@@ -187,10 +182,10 @@ resource collector 'Microsoft.App/jobs@2024-03-01' = {
     configuration: {
       triggerType: 'Schedule'
       scheduleTriggerConfig: { cronExpression: '0 */2 * * *', parallelism: 1, replicaCompletionCount: 1 }
-      replicaTimeout: 1800
+      replicaTimeout: 5400 // for everyone's feeds, one after the other
       replicaRetryLimit: 0
       registries: registries
-      secrets: [ { name: 'registry-token', value: registryToken } ]
+      secrets: privateImage ? [ { name: 'registry-token', value: registryToken } ] : []
     }
     template: {
       containers: [

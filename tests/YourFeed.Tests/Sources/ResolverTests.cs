@@ -17,7 +17,7 @@ public sealed class ResolverTests : IDisposable
     private readonly FakeWeb _web = new();
     private const string Recent = "2026-11-20T10:00:00Z", Old = "2023-05-01T10:00:00Z";
 
-    private Resolver Resolver => new(_web, _world.Store, _world.Steps, _world.Clock, ["social.example", "other.example"]);
+    private Resolver Resolver => new(_web, _world.Store, _world.Steps, ["social.example", "other.example"]);
     private SuggestionDesk Desk => new(_world.Store, _world.Clock);
     private Task<IReadOnlyList<Suggestion>> Resolve(string handle = "Some_One", string? site = null) => Resolver.ResolveAsync(handle, site);
 
@@ -148,11 +148,14 @@ public sealed class ResolverTests : IDisposable
     }
 
     [Fact]
-    public async Task A_dormant_account_is_suggested_with_its_last_post()
+    public async Task An_account_that_was_given_up_is_found_with_its_last_post_but_not_taken()
     {
         BlueskyAccount("someone.bsky.social", lastPost: Old);
         var s = Assert.Single(await Resolve("someone"));
-        Assert.Equal((2023, false), (s.LastPost!.Value.Year, s.IsActive));
+        Assert.Equal(2023, s.LastPost!.Value.Year);
+        await Desk.TakeAsync([s], hasXToken: true);
+        Assert.Empty(await Desk.WaitingAsync());
+        Assert.Empty(await Channels());
     }
 
     [Fact]
@@ -306,10 +309,10 @@ public sealed class ResolverTests : IDisposable
 
     // ---- Deciding
 
-    private async Task<Suggestion> Suggested(string lastPost = Recent)
+    private async Task<Suggestion> Suggested()
     {
         await Desk.AddHandlesAsync("someone");
-        BlueskyAccount("someone.bsky.social", lastPost: lastPost);
+        BlueskyAccount("someone.bsky.social");
         var s = Assert.Single(await Resolve("someone"));
         await Desk.AddAsync([s]);
         return s;
@@ -318,12 +321,58 @@ public sealed class ResolverTests : IDisposable
     private async Task<IReadOnlyList<Channel>> Channels() => (await _world.Store.ReadAsync<ChannelList>(Documents.Channels))?.Value.Channels ?? [];
 
     [Fact]
-    public async Task Nothing_is_subscribed_without_confirmation()
+    public async Task What_is_certain_is_followed_and_the_rest_waits_for_the_reader()
     {
         Site("https://someone.example/");
-        await Desk.AddAsync(await Resolve(site: "someone.example"));
+        MastodonAccount("other.example", "Some_One");
+        var (followed, waiting) = await Desk.TakeAsync(await Resolve(site: "someone.example"), hasXToken: true);
+        Assert.Equal((ChannelKind.Feed, ChannelKind.Mastodon), (Assert.Single(followed).Kind, Assert.Single(waiting).Kind));
+        Assert.Equal((ChannelKind.Feed, ChannelState.Active, Person.IdFor("some_one")), (Assert.Single(await Channels()).Kind, (await Channels())[0].State, (await Channels())[0].PersonId));
+        Assert.Equal(ChannelKind.Mastodon, Assert.Single(await Desk.WaitingAsync()).Kind);
+    }
+
+    [Theory]
+    [InlineData("Ada Lovelace", true)]
+    [InlineData("Ada Lovelace 🦋 (she/her)", true)]
+    [InlineData("Dr. ADA LÓVELACE", true)]
+    [InlineData("Ada", false)]
+    [InlineData("Adam Lovelacey", false)]
+    public async Task The_same_handle_with_the_name_Claude_knows_is_certain(string shown, bool isCertain)
+    {
+        _world.Claude.On(Step.Resolve, _ => (object)new { name = "Ada Lovelace", sites = Array.Empty<string>() });
+        BlueskyAccount("someone.bsky.social", name: shown);
+        Assert.Equal(isCertain, Assert.Single(await Resolve("someone")).IsStrong);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Ada")]
+    public async Task One_word_or_no_name_makes_nothing_certain(string name)
+    {
+        _world.Claude.On(Step.Resolve, _ => (object)new { name, sites = Array.Empty<string>() });
+        BlueskyAccount("someone.bsky.social", name: "Ada");
+        Assert.False(Assert.Single(await Resolve("someone")).IsStrong);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public async Task A_copy_of_the_posts_on_x_is_offered_only_when_x_itself_is_not_read(bool hasXToken, int offered)
+    {
+        await new XDesk(_world.Store, _world.Clock).AddAsync("Some_One");
+        BlueskyAccount("some-one.xmirror.bot");
+        await Desk.TakeAsync(await Resolve(), hasXToken);
+        Assert.Equal(offered, (await Desk.WaitingAsync()).Count);
         Assert.Empty(await Channels());
-        Assert.Single(await Desk.WaitingAsync());
+    }
+
+    [Fact]
+    public async Task What_was_removed_by_hand_is_not_found_again()
+    {
+        var s = await Suggested();
+        await Desk.ConfirmAsync(s.Id);
+        await new SourcesDesk(_world.Store, _world.Clock).RemoveAsync((await Channels()).Single().Id);
+        Assert.Empty(await Resolve("someone"));
     }
 
     [Fact]
@@ -335,14 +384,6 @@ public sealed class ResolverTests : IDisposable
         var channel = Assert.Single(await Channels());
         Assert.Equal((ChannelState.Active, Person.IdFor("someone")), (channel.State, channel.PersonId));
         Assert.Empty(await Desk.WaitingAsync());
-    }
-
-    [Fact]
-    public async Task A_dormant_one_is_kept_on_file()
-    {
-        var s = await Suggested(Old);
-        await Desk.ConfirmAsync(s.Id);
-        Assert.Equal(ChannelState.Dormant, Assert.Single(await Channels()).State);
     }
 
     [Fact]
@@ -394,7 +435,7 @@ public sealed class ResolverTests : IDisposable
         await Desk.EnqueueAsync(["someone", "other"]);
         Assert.Equal(2, (await Desk.QueueAsync()).Count);
 
-        await new ResolveStage(Resolver, Desk).RunAsync();
+        await new ResolveStage(Resolver, Desk, hasXToken: true).RunAsync();
 
         Assert.Empty(await Desk.QueueAsync());
         Assert.Equal(["other", "someone"], (await Desk.WaitingAsync()).Select(s => s.Handle).Order());
@@ -404,7 +445,7 @@ public sealed class ResolverTests : IDisposable
     public async Task A_run_takes_only_so_many_and_the_rest_waits()
     {
         await Desk.EnqueueAsync([.. Enumerable.Range(0, 50).Select(i => "h" + i)]);
-        await new ResolveStage(Resolver, Desk).RunAsync();
+        await new ResolveStage(Resolver, Desk, hasXToken: true).RunAsync();
         Assert.Equal(30, (await Desk.QueueAsync()).Count);
     }
 
@@ -414,7 +455,7 @@ public sealed class ResolverTests : IDisposable
         await Desk.EnqueueAsync(["a", "b", "c"]);
         using var stop = new CancellationTokenSource();
         _world.Claude.On(Step.Resolve, call => { if (call.Data.Contains("\"b\"")) { stop.Cancel(); throw new OperationCanceledException(stop.Token); } return _world.Claude.Reply(new { name = "", sites = Array.Empty<string>() }); });
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ResolveStage(Resolver, Desk).RunAsync(stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ResolveStage(Resolver, Desk, hasXToken: true).RunAsync(stop.Token));
         Assert.Equal(["b", "c"], await Desk.QueueAsync());
     }
 

@@ -25,7 +25,7 @@ describe('the account menu', () => {
   test('gives anyone else only the way out', async () => {
     show('/', { ...admin, email: 'friend@example.com', isAdministrator: false });
     const menu = await account();
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Sign out']);
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Settings', 'Usage', 'Sign out']);
   });
 
   test('says that nobody signs in on this computer', async () => {
@@ -84,10 +84,5 @@ describe('who has access', () => {
     show('/access', { ...admin, isAdministrator: false });
     expect(await screen.findByText(/Only the administrator/)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  test('says when no administrator is set', async () => {
-    show('/access', { email: null, isAdministrator: true, isSignedIn: false }, [], { '/api/access': { administrator: null, people: [] } });
-    expect(await screen.findByText(/No administrator is set/)).toBeTruthy();
   });
 });

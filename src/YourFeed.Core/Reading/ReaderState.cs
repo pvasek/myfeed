@@ -1,3 +1,4 @@
+using YourFeed.Core.Editing;
 using YourFeed.Storage;
 
 namespace YourFeed.Core.Reading;
@@ -26,10 +27,17 @@ public sealed record ReaderState
     /// <summary>The stories that were opened, each in the version that was seen.</summary>
     public IReadOnlyDictionary<string, Opening> Read { get; init; } = new Dictionary<string, Opening>();
 
+    /// <summary>The items whose original was opened, with the time.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> ReadItems { get; init; } = new Dictionary<string, DateTimeOffset>();
+
     public sealed record Opening(DateTimeOffset Version, DateTimeOffset At);
 
     /// <summary>A story that gained something after it was opened is not read.</summary>
     public bool HasRead(string storyId, DateTimeOffset version) => Read.TryGetValue(storyId, out var opening) && opening.Version >= version;
+
+    /// <summary>An item is read when its original was opened, or its story in a version that had it.</summary>
+    public bool HasReadItem(string itemId, PlacedItems.Place? place) =>
+        ReadItems.ContainsKey(itemId) || (place?.StoryId is { } story && HasRead(story, place.Since ?? place.At));
 
     public sealed record BeforeMark(DateTimeOffset? Boundary);
 

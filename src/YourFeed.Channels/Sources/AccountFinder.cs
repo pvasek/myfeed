@@ -12,6 +12,15 @@ public sealed partial class AccountFinder(IWebFetcher web, IDocumentStore store)
 {
     private const int Shown = 5;
 
+    /// <summary>The network of an account that was typed, or nothing when it is no account. A link like example.com/@name can also be something else, so its network is asked.</summary>
+    public async Task<ChannelKind?> NetworkOfAsync(string typed, CancellationToken ct = default)
+    {
+        var text = typed.Trim();
+        if (OnlyBluesky().IsMatch(text)) return ChannelKind.Bluesky;
+        if (MastodonAddress().IsMatch(text)) return ChannelKind.Mastodon;
+        return MastodonLink().Match(text) is { Success: true } l && await new Profiles(web).MastodonAsync(l.Groups[1].Value, l.Groups[2].Value, ct) is not null ? ChannelKind.Mastodon : null;
+    }
+
     /// <exception cref="FetchException">When there is no such account, with the reason.</exception>
     public async Task<FoundFeed> PreviewAsync(ChannelKind kind, string typed, CancellationToken ct = default)
     {
@@ -49,6 +58,10 @@ public sealed partial class AccountFinder(IWebFetcher web, IDocumentStore store)
 
     [GeneratedRegex(@"^(?:(?:https?://)?bsky\.app/profile/|@)?((?!https?:)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/?$")]
     private static partial Regex BlueskyAccount();
+
+    /// <summary>Handles on Bluesky are domains, so one without its usual ending needs an at sign to be told from a site.</summary>
+    [GeneratedRegex(@"^(?:(?:https?://)?bsky\.app/profile/\S+|@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|[A-Za-z0-9-]+\.bsky\.social)$", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlyBluesky();
 
     [GeneratedRegex(@"^@?([A-Za-z0-9_.-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)$")]
     private static partial Regex MastodonAddress();

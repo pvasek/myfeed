@@ -1,8 +1,9 @@
-using YourFeed.Channels.Sites;
-using YourFeed.Channels.Social;
+using System.Xml;
 using YourFeed.Channels.Sources;
 using YourFeed.Core;
+using YourFeed.Core.Access;
 using YourFeed.Core.Fetching;
+using YourFeed.Core.Importing;
 using YourFeed.Core.Sources;
 using YourFeed.Core.Tuning;
 using YourFeed.Storage;
@@ -16,7 +17,7 @@ public static class SourcesApi
 
     public sealed record Change(string? title, bool? isDigest);
 
-    public sealed record Handles(string? text, string? site);
+    public sealed record Given(string? site);
 
     public sealed record Switch(bool on);
 
@@ -27,7 +28,7 @@ public static class SourcesApi
 
     public static void MapSources(this WebApplication app)
     {
-        app.MapGet("/api/sources", async (SourcesDesk desk, SuggestionDesk suggestions, PreferencesDesk preferences, XDesk x, IConfiguration configuration, IDocumentStore store, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/sources", async (SourcesDesk desk, SuggestionDesk suggestions, PreferencesDesk preferences, XDesk x, KeysDesk keys, ArchiveDesk archive, IDocumentStore store, TimeProvider clock, CancellationToken ct) =>
         {
             var set = await preferences.GetAsync(ct);
             var counts = (await store.ReadAsync<SourceCounts>(Documents.Counts, ct))?.Value ?? SourceCounts.Empty;
@@ -40,33 +41,29 @@ public static class SourcesApi
                 Group = ChannelHealthGroups.Of(c.Health, now).ToString(), IsUnusuallySilent = ChannelHealthGroups.IsUnusuallySilent(c.Health, now),
             };
             var page = await desk.PageAsync(ct);
-            var onX = await x.GetAsync(ct);
             return new
             {
-                X = new { onX.Handles, onX.MonthlyLimit, onX.PerDay, onX.Spent, HasToken = XReader.TokenOf(configuration["X:BearerToken"]) is not null },
-                CanUndoArchive = (await store.ReadAsync<LastArchive>(Documents.LastArchive, ct))?.Value.Channels.Count > 0,
-                page.Covered, page.NotCovered, Queued = (await suggestions.QueueAsync(ct)).Count,
-                Nitter = ((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()).Nitter.On,
-                People = page.People.Select(p => new { p.Person.Id, p.Person.Name, Handle = p.Person.XHandle, p.IsCovered, Weight = NameOf(set.People, p.Person.Id), Channels = p.Channels.Select(ViewOf) }),
+                X = new { HasToken = await HasTokenAsync(keys, ct), (await x.GetAsync(ct)).IsLimitReached },
+                CanUndo = (await archive.CanUndoAsync(ct))?.ToString(),
+                Queued = (await suggestions.QueueAsync(ct)).Count,
+                People = page.People.Select(p => new { p.Person.Id, p.Person.Name, Handle = p.Person.XHandle, Weight = NameOf(set.People, p.Person.Id), Channels = p.Channels.Select(ViewOf) }),
                 Others = page.Others.Select(ViewOf),
                 Suggestions = (await suggestions.WaitingAsync(ct)).Select(s => new
-                    { s.Id, s.Handle, Kind = s.Kind.ToString(), s.Address, s.Title, s.Evidence, s.IsStrong, s.LastPost, s.IsActive, s.IsMirror, s.Replaces }),
+                    { s.Id, s.Handle, Kind = s.Kind.ToString(), s.Address, s.Title, s.Evidence, s.IsStrong, s.LastPost, s.IsMirror, s.Replaces }),
             };
         });
 
-        app.MapPost("/api/sources/preview", async (Wanted body, FeedFinder feeds, AccountFinder accounts, SiteReader sites, IDocumentStore store, CancellationToken ct) =>
+        app.MapPost("/api/sources/add", async (TuningApi.Text body, SourceAdder adder, KeysDesk keys, CancellationToken ct) =>
         {
-            if (!Addable.TryGetValue(body.kind ?? "", out var kind)) return Results.BadRequest();
-            var address = body.address ?? "";
             try
             {
-                IReadOnlyList<FoundFeed> found = kind switch
+                var added = await adder.AddAsync(body.text ?? "", await HasTokenAsync(keys, ct), ct);
+                return Results.Ok(new
                 {
-                    ChannelKind.Feed => (await feeds.PreviewAsync(address, ct)).Feeds,
-                    ChannelKind.Site => [await SiteAsync(address, sites, store, ct)],
-                    _ => [await accounts.PreviewAsync(kind, address, ct)],
-                };
-                return Results.Ok(new { Feeds = found.Select(f => new { f.Address, f.Title, f.IsFollowed, Latest = f.Latest.Select(e => new { e.Title, e.Published }) }) });
+                    Kind = added.Kind.ToString(), added.Handles, added.Ignored, added.ToDecide,
+                    Found = added.Found.Select(f => new { f.Address, f.Title, f.IsFollowed, Latest = f.Latest.Select(e => new { e.Title, e.Published }) }),
+                    Also = added.Also.Select(s => new { Kind = s.Kind.ToString(), s.Address, s.Title }),
+                });
             }
             catch (FetchException e)
             {
@@ -81,6 +78,18 @@ public static class SourcesApi
             var added = await desk.AddAsync(new NewChannel(kind, body.address ?? "", body.title ?? "") { PersonId = body.personId }, ct);
             return added ? Results.NoContent() : Results.Conflict();
         });
+        app.MapPost("/api/sources/import", async (TuningApi.Text body, SubscriptionImport import, CancellationToken ct) =>
+        {
+            try
+            {
+                var (added, skipped) = await import.ImportAsync(body.text ?? "", ct);
+                return Results.Ok(new { Added = added, Skipped = skipped });
+            }
+            catch (XmlException)
+            {
+                return Results.Json(new { error = "That is not an OPML file. Other readers offer one as an export of your subscriptions." }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+        });
         app.MapPut("/api/sources/channels/{id}", async (string id, Change body, SourcesDesk desk, CancellationToken ct) =>
         {
             var done = (body.title is null || await desk.RenameAsync(id, body.title, ct)) && (body.isDigest is null || await desk.SetDigestAsync(id, body.isDigest.Value, ct));
@@ -89,31 +98,35 @@ public static class SourcesApi
         app.MapDelete("/api/sources/channels/{id}", async (string id, SourcesDesk desk, CancellationToken ct) =>
             await desk.RemoveAsync(id, ct) ? Results.NoContent() : Results.NotFound());
 
-        app.MapPost("/api/sources/people", async (Handles body, SuggestionDesk desk, Resolver resolver, CancellationToken ct) =>
+        app.MapDelete("/api/sources/people/{id}", async (string id, SourcesDesk desk, CancellationToken ct) =>
+            await desk.RemovePersonAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+        app.MapPut("/api/sources/people/{id}/x", async (string id, Switch body, SourcesDesk sources, XDesk x, CancellationToken ct) =>
         {
-            var people = await desk.AddHandlesAsync(body.text ?? "", ct);
-            if (people.Count != 1)
-            {
-                await desk.EnqueueAsync([.. people.Select(p => p.XHandle!)], ct);
-                return Results.Ok(new { Added = people.Count, Queued = people.Count, Found = 0 });
-            }
-            var found = await resolver.ResolveAsync(people[0].XHandle!, Given(body.site), ct: ct);
-            await desk.AddAsync(found, ct);
-            return Results.Ok(new { Added = 1, Queued = 0, Found = found.Count });
+            if (await HandleOfAsync(id, sources, ct) is not { } handle) return Results.NotFound();
+            await (body.on ? x.AddAsync(handle, ct) : x.RemoveAsync(handle, ct));
+            return Results.NoContent();
         });
-        app.MapPost("/api/sources/people/{id}/resolve", async (string id, Handles body, SourcesDesk sources, SuggestionDesk desk, Resolver resolver, CancellationToken ct) =>
+        app.MapPost("/api/sources/people/{id}/resolve", async (string id, Given body, SourcesDesk sources, SuggestionDesk desk, Resolver resolver, KeysDesk keys, CancellationToken ct) =>
         {
-            if ((await sources.PageAsync(ct)).People.FirstOrDefault(p => p.Person.Id == id)?.Person.XHandle is not { } handle) return Results.NotFound();
-            var found = await resolver.ResolveAsync(handle, Given(body.site), ct: ct);
-            await desk.AddAsync(found, ct);
-            return Results.Ok(new { Found = found.Count });
+            if (await HandleOfAsync(id, sources, ct) is not { } handle) return Results.NotFound();
+            var found = await resolver.ResolveAsync(handle, string.IsNullOrWhiteSpace(body.site) ? null : body.site, ct: ct);
+            var (followed, waiting) = await desk.TakeAsync(found, await HasTokenAsync(keys, ct), ct);
+            return Results.Ok(new { Followed = followed.Count, ToDecide = waiting.Count });
         });
         app.MapPost("/api/sources/suggestions/{id}/confirm", async (string id, SuggestionDesk desk, CancellationToken ct) =>
             await desk.ConfirmAsync(id, ct) ? Results.NoContent() : Results.NotFound());
         app.MapPost("/api/sources/suggestions/{id}/reject", async (string id, SuggestionDesk desk, CancellationToken ct) =>
             await desk.RejectAsync(id, ct) ? Results.NoContent() : Results.NotFound());
 
-        app.MapPost("/api/sources/x", async (Handles body, XDesk desk, CancellationToken ct) => new { Ignored = await desk.SetHandlesAsync(body.text ?? "", ct) });
+        app.MapGet("/api/sources/x", async (XDesk desk, KeysDesk keys, IDocumentStore store, CancellationToken ct) =>
+        {
+            var x = await desk.GetAsync(ct);
+            return new
+            {
+                People = x.Handles.Count, x.MonthlyLimit, x.PerDay, x.Spent, x.IsLimitReached, HasToken = await HasTokenAsync(keys, ct),
+                Nitter = ((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()).Nitter.On,
+            };
+        });
         app.MapPut("/api/sources/x/limit", async (TuningApi.Number body, XDesk desk, CancellationToken ct) =>
             await desk.SetLimitAsync(body.value, ct) ? Results.NoContent() : Results.BadRequest());
         app.MapPut("/api/sources/x/per-day", async (TuningApi.Number body, XDesk desk, CancellationToken ct) =>
@@ -126,16 +139,10 @@ public static class SourcesApi
         });
     }
 
-    private static string? Given(string? site) => string.IsNullOrWhiteSpace(site) ? null : site;
+    private static async Task<bool> HasTokenAsync(KeysDesk keys, CancellationToken ct) => await keys.ReadAsync(Service.X, ct) is not null;
 
-    private static async Task<FoundFeed> SiteAsync(string typed, SiteReader sites, IDocumentStore store, CancellationToken ct)
-    {
-        var address = FeedFinder.AddressOf(typed) ?? throw new FetchException("That is not a web address.");
-        var posts = await sites.PostsAsync(address, ct);
-        var id = Channel.IdFor(ChannelKind.Site, address.AbsoluteUri);
-        var channels = ((await store.ReadAsync<ChannelList>(Documents.Channels, ct))?.Value ?? ChannelList.Empty).Channels;
-        return new FoundFeed(address.AbsoluteUri, address.Host, [.. posts.Take(20)], channels.Any(c => c.Id == id && c.State == ChannelState.Active));
-    }
+    private static async Task<string?> HandleOfAsync(string id, SourcesDesk sources, CancellationToken ct) =>
+        (await sources.PageAsync(ct)).People.FirstOrDefault(p => p.Person.Id == id)?.Person.XHandle;
 
     private static string? NameOf(IReadOnlyDictionary<string, Weight> weights, string id) => weights.TryGetValue(id, out var weight) ? weight.ToString() : null;
 }

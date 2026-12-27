@@ -74,7 +74,7 @@ public sealed partial class EditionTests
     public async Task An_existing_story_named_twice_is_one_story()
     {
         await Kept("a"); Go(6); Claude(new Told(null, ["a"])); await Build();
-        await Kept("b"); await Kept("c"); Go(12);
+        await Kept("b"); await Kept("c"); Go(6, days: 1);
         Claude(new Told(1, ["b"], "First"), new Told(1, ["c"], "Second"));
         await Build();
 
@@ -90,7 +90,7 @@ public sealed partial class EditionTests
         Claude(new Told(null, ["a"], "A"), new Told(null, ["b"], "B"));
         await Build();
         var before = (await Editions())[0].Tiles.ToDictionary(t => t.Title, t => t.StoryId);
-        await Kept("c"); Go(12);
+        await Kept("c"); Go(6, days: 1);
         Claude(new Told(1, ["c"], "Everything is one"));
         await Build();
 
@@ -200,7 +200,7 @@ public sealed partial class EditionTests
         Assert.Equal(2, (await _world.Store.ListAsync("stories/")).Count);
 
         // And nothing is placed a second time later.
-        Go(12);
+        Go(6, days: 1);
         await Build();
         Assert.Single(await Editions());
     }
@@ -214,7 +214,7 @@ public sealed partial class EditionTests
         _world.Store = new CrashingStore(real) { CrashOn = "editions/" };
         await Assert.ThrowsAsync<CrashException>(Build);
         _world.Store = real;
-        await Kept("d"); Go(12);
+        await Kept("d"); Go(6, days: 1);
         Claude(new Told(null, ["d"], "Noon"));
 
         await Build();
@@ -278,7 +278,7 @@ public sealed partial class EditionTests
         await Kept("a"); Go(6); Claude(new Told(null, ["a"])); await Build();
         var id = (await Only()).Tiles[0].StoryId;
         await _world.Store.UpdateAsync<Story>(Documents.Story(id), s => s! with { Summary = new Summary("The summary.", false, "x") });
-        await Kept("b"); Go(12); Claude(new Told(1, ["b"])); await Build();
+        await Kept("b"); Go(6, days: 1); Claude(new Told(1, ["b"])); await Build();
 
         Assert.Equal("The summary.", (await _world.Store.ReadAsync<Story>(Documents.Story(id)))!.Value.Summary!.Text);
     }
@@ -288,7 +288,7 @@ public sealed partial class EditionTests
     {
         await Kept("a"); Go(6); Claude(new Told(null, ["a"])); await Build();
         await _world.Store.UpdateAsync<PlacedItems>(Documents.Placed, _ => PlacedItems.Empty); // lost
-        Go(12); Claude(new Told(1, ["a"])); await Build();
+        Go(6, days: 1); Claude(new Told(1, ["a"])); await Build();
 
         Assert.Equal(1, (await Editions())[1].Tiles.Single().Posts);
     }

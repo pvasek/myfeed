@@ -31,7 +31,7 @@ public sealed partial class NitterReader(IWebFetcher web, IDocumentStore store, 
         var covered = ((await store.ReadAsync<ChannelList>(Documents.Channels, ct))?.Value ?? ChannelList.Empty).Channels
             .Where(c => Coverage.IsActive(c, health.Of(c.Id), clock.GetUtcNow())).Select(c => c.PersonId).Concat(settings.X.Handles.Select(Person.IdFor)).ToHashSet();
         return [.. ((await store.ReadAsync<PeopleList>(Documents.People, ct))?.Value ?? PeopleList.Empty).People
-            .Where(p => !covered.Contains(p.Id)).Select(NitterChannel.For).OfType<Channel>()];
+            .Where(p => !p.IsRemoved && !covered.Contains(p.Id)).Select(NitterChannel.For).OfType<Channel>()];
     }
 
     public async Task<FetchResult> FetchAsync(Channel channel, FetchCursor since, CancellationToken ct = default)

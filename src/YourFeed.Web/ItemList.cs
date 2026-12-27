@@ -2,6 +2,7 @@ using System.Globalization;
 using YourFeed.Core;
 using YourFeed.Core.Collecting;
 using YourFeed.Core.Editing;
+using YourFeed.Core.Reading;
 using YourFeed.Core.Sources;
 using YourFeed.Storage;
 
@@ -22,12 +23,15 @@ public sealed class ItemList(IDocumentStore store, TimeProvider clock, LocalTime
 
         // One entry per page, under the time of its first appearance, with every source.
         var joined = Joining.Join([.. listed.Where(i => !leftOut.ContainsKey(i.Id))], LinkIndex.Empty, channels.PersonOf).Items;
+        var state = (await store.ReadAsync<ReaderState>(Documents.ReaderState, ct))?.Value ?? new ReaderState();
+        var placed = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value ?? PlacedItems.Empty;
+        bool IsRead(Item item) => state.HasReadItem(item.Id, placed.Items.GetValueOrDefault(item.Id));
         string SourceOf(Item item) => channels.NameOf(item.ChannelId);
 
         return new
         {
             LeftOut = listed.Where(i => leftOut.ContainsKey(i.Id)).OrderByDescending(i => i.Published)
-                .Select(i => new { i.Id, i.Title, i.Link, Source = channels.NameOf(i.ChannelId), Reason = leftOut[i.Id] }),
+                .Select(i => new { i.Id, i.Title, i.Link, Source = channels.NameOf(i.ChannelId), Reason = leftOut[i.Id], IsRead = IsRead(i) }),
             Days = joined
                 .OrderByDescending(j => j.Lead.Published)
                 .GroupBy(j => local.DayOf(j.Lead.Published))
@@ -37,7 +41,7 @@ public sealed class ItemList(IDocumentStore store, TimeProvider clock, LocalTime
                     Items = day.Select(j => new
                     {
                         j.Lead.Id, j.Lead.Title, j.Lead.Link, j.Lead.Excerpt, j.Lead.Published,
-                        Source = string.Join(", ", j.All.Select(SourceOf).Distinct()),
+                        Source = string.Join(", ", j.All.Select(SourceOf).Distinct()), IsRead = j.All.Any(IsRead),
                     }),
                 }),
         };

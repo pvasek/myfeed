@@ -3,7 +3,7 @@ import { ask, send, useApi, useChange } from './api';
 import { day } from './text';
 import type { Me } from './types';
 
-type AccessData = { administrator: string | null; people: { email: string; since: string }[] };
+type AccessData = { administrator: string; people: { email: string; since: string }[] };
 
 export function AccessPage({ me }: { me?: Me }) {
   return (
@@ -41,11 +41,8 @@ function People() {
             <button type="submit" className="btn primary">Give access</button>
           </form>
           {error && <p role="alert" className="notice warn">{error}</p>}
-          {!data.administrator && <p className="notice warn">No administrator is set. Set Auth:AdminEmail in the app’s settings.</p>}
           <ul aria-label="People with access" className="rows">
-            {data.administrator && (
-              <li><div><b>{data.administrator}</b><small className="meta">Administrator, set in the app’s settings</small></div></li>
-            )}
+            <li><div><b>{data.administrator}</b><small className="meta">Administrator, set when the app is installed</small></div></li>
             {data.people.map((p) => (
               <li key={p.email}>
                 <div><b>{p.email}</b><small className="meta">Since {day(p.since)}</small></div>
@@ -54,8 +51,8 @@ function People() {
             ))}
           </ul>
           <p className="hint">
-            They sign in with Google, using exactly this address. No invitation is sent, so give them the link yourself.
-            Everyone shares one feed: what one person reads, saves or changes under Sources counts for all.
+            They sign in with Google, using exactly this address. No invitation is sent, so give them the link yourself. The first time, they are led through the setup.
+            Everyone has a feed of their own, with their own sources and keys. You don’t see theirs. When you remove someone, their keys are deleted and their feed is kept in case they come back.
           </p>
         </section>
       )}

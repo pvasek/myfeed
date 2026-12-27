@@ -4,7 +4,11 @@ using YourFeed.Storage;
 namespace YourFeed.Core.Sources;
 
 /// <param name="Spent">Dollars this month (UTC), going by X's prices.</param>
-public sealed record XPage(IReadOnlyList<string> Handles, decimal MonthlyLimit, int PerDay, decimal Spent);
+public sealed record XPage(IReadOnlyList<string> Handles, decimal MonthlyLimit, int PerDay, decimal Spent)
+{
+    /// <summary>Too little is left for one more read.</summary>
+    public bool IsLimitReached => MonthlyLimit - Spent < XDesk.LeastPosts * XDesk.PostPrice;
+}
 
 /// <summary>Whom to read on X, and what it may cost.</summary>
 public sealed class XDesk(IDocumentStore store, TimeProvider clock)
@@ -27,14 +31,24 @@ public sealed class XDesk(IDocumentStore store, TimeProvider clock)
         return new XPage(x.Handles, x.MonthlyLimit, x.PerDay, (await ReadsAsync(ct)).Sum(r => r.Cost));
     }
 
-    /// <summary>Replaces the list. Returns the words that are no handles, which are left out.</summary>
-    public async Task<IReadOnlyList<string>> SetHandlesAsync(string text, CancellationToken ct = default)
+    /// <summary>Reads the people behind the handles in a text from now on. Returns the ones who weren't on the list.</summary>
+    public async Task<IReadOnlyList<string>> AddAsync(string text, CancellationToken ct = default)
     {
-        var (handles, others) = SuggestionDesk.Read(text);
+        var handles = SuggestionDesk.Read(text).Handles;
         await new SuggestionDesk(store, clock).AddHandlesAsync(string.Join(' ', handles), ct);
-        await ChangeAsync(x => x with { Handles = handles }, ct);
-        return others;
+        IReadOnlyList<string> added = [];
+        await ChangeAsync(x =>
+        {
+            added = [.. handles.Where(h => !x.Handles.Any(k => IsSame(k, h)))];
+            return x with { Handles = [.. x.Handles, .. added] };
+        }, ct);
+        return added;
     }
+
+    /// <summary>No longer reads someone on X. Their items keep their name.</summary>
+    public Task RemoveAsync(string handle, CancellationToken ct = default) => ChangeAsync(x => x with { Handles = [.. x.Handles.Where(h => !IsSame(h, handle))] }, ct);
+
+    private static bool IsSame(string a, string b) => Person.IdFor(a) == Person.IdFor(b);
 
     public async Task<bool> SetLimitAsync(decimal limit, CancellationToken ct = default)
     {

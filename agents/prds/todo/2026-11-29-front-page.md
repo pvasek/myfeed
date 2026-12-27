@@ -93,6 +93,7 @@ A newspaper-style front page. Claude leaves out what isn't worth my time, groups
 - **Fails open.** An item missing from the answer is asked about once more. If that fails, it's kept with the reason "not screened".
 
 ### Edition module
+- *Changed in December 2026:* one edition a day, at an hour everyone chooses; see the editing spec.
 - Runs inside the collector when an edition slot has passed (default 06:00, 12:00 and 18:00 in the configured time zone) and at least one item was kept since the last edition.
 - Input: newly kept items, and stories active in the last 72 hours. Opus assigns each item to an existing or new story and gives each story a title, subtitle, topic, whether it's developing, and a position with a one-line reason.
 - It's told to weigh: coverage by independent sources, fit with my topics, novelty, age, and Boost or Mute. Stories that need action are placed first by code.

@@ -21,6 +21,9 @@ public sealed record Preferences
     /// <summary>The most items of one person in a day.</summary>
     public int PerPerson { get; init; } = 5;
 
+    /// <summary>The hour of the day, in the configured time zone, from which the day's edition is due.</summary>
+    public int EditionHour { get; init; } = 6;
+
     [JsonIgnore]
     public int Ceiling => HowMuch switch { HowMuch.Less => 12, HowMuch.More => 50, _ => 25 };
 }

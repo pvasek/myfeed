@@ -3,6 +3,9 @@ namespace YourFeed.Core.Sources;
 /// <summary>Someone or some organisation the reader follows.</summary>
 public sealed record Person(string Id, string Name, string? XHandle)
 {
+    /// <summary>No longer followed. Kept, because the names of older items come from here.</summary>
+    public bool IsRemoved { get; init; }
+
     public static string IdFor(string handle) => Hash.Of("person", handle.TrimStart('@').ToLowerInvariant());
 }
 

@@ -16,9 +16,9 @@ public sealed class Replay(IDocumentStore real, LocalTime local)
         var (start, end) = (local.At(from, TimeOnly.MinValue), local.At(to.AddDays(1), TimeOnly.MinValue));
         var items = (await new ItemLog(real).ReadAsync(from.AddDays(-1), to.AddDays(1), ct)).Where(i => i.Collected >= start && i.Collected < end).ToList();
 
-        // Every slot of the days, and the first one after, for what came in the last evening.
-        var moments = Enumerable.Range(0, to.DayNumber - from.DayNumber + 1).Select(from.AddDays)
-            .SelectMany(day => EditionStage.Slots.Select(slot => local.At(day, slot))).Append(local.At(to.AddDays(1), EditionStage.Slots[0])).ToList();
+        // One for each day, and the one after, for what came in later on the last day.
+        var time = new TimeOnly(((await real.ReadAsync<Preferences>(Documents.Preferences, ct))?.Value ?? new Preferences()).EditionHour, 0);
+        var moments = Enumerable.Range(0, to.DayNumber - from.DayNumber + 2).Select(day => local.At(from.AddDays(day), time)).ToList();
 
         var busy = moments.Zip(moments.Prepend(start)).Count(m => items.Any(i => i.Collected > m.Second && i.Collected <= m.First));
         var editor = ClaudeSteps.Defaults[Step.Edition].Model;

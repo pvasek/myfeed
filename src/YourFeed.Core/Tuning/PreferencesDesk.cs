@@ -18,6 +18,13 @@ public sealed partial class PreferencesDesk(IDocumentStore store)
 
     public Task SetHowMuchAsync(HowMuch much, CancellationToken ct = default) => ChangeAsync(p => p with { HowMuch = much }, ct);
 
+    public async Task<bool> SetEditionHourAsync(int hour, CancellationToken ct = default)
+    {
+        if (hour is < 0 or > 23) return false;
+        await ChangeAsync(p => p with { EditionHour = hour }, ct);
+        return true;
+    }
+
     public async Task<bool> SetPerPersonAsync(int limit, CancellationToken ct = default)
     {
         if (limit is < 1 or > MostPerPerson) return false;

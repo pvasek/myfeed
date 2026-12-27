@@ -12,5 +12,6 @@ The glossary is in the "Collect and read" PRD.
 - [Sources](sources.md)
 - [Tuning](tuning.md)
 - [Sign-in](sign-in.md)
+- [Settings and setup](settings.md)
 - [Deployment](deployment.md)
 - [Development](development.md)

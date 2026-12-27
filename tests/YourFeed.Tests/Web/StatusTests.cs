@@ -54,6 +54,6 @@ public sealed class StatusTests : IDisposable
     {
         var configuration = (Microsoft.Extensions.Configuration.IConfigurationRoot)_app.Services.GetService(typeof(Microsoft.Extensions.Configuration.IConfiguration))!;
         Assert.DoesNotContain(configuration.Providers, p => p is Microsoft.Extensions.Configuration.Json.JsonConfigurationProvider { Source.Path: "secrets.json" });
-        Assert.Null(configuration["Claude:ApiKey"]);
+        Assert.Equal("owner@example.com", configuration["Auth:AdminEmail"]);
     }
 }

@@ -46,18 +46,27 @@ public sealed class ReplayTests : IDisposable
     }
 
     [Fact]
-    public async Task Editions_are_rebuilt_slot_by_slot_from_stored_items_only()
+    public async Task Editions_are_rebuilt_day_by_day_from_stored_items_only()
     {
         await Scenario();
 
         Assert.Equal(0, await Replay("yes"));
 
         var editions = await Target.ListAsync(Documents.EditionsFolder);
-        Assert.Equal(["editions/2026-11-28T0500.json", "editions/2026-11-28T1100.json", "editions/2026-11-29T1100.json"], editions);
+        Assert.Equal(["editions/2026-11-28T0500.json", "editions/2026-11-29T0500.json", "editions/2026-11-30T0500.json"], editions);
         var titles = new List<string>();
         foreach (var e in editions) titles.AddRange((await Target.ReadAsync<Edition>(e))!.Value.Tiles.Select(t => t.Title));
         Assert.Equal(["S Title a", "S Title b", "S Title c"], titles);
         Assert.Empty(_web.Requests);
+    }
+
+    [Fact]
+    public async Task They_come_out_at_the_time_that_is_set()
+    {
+        await Scenario();
+        await _world.Store.TryCreateAsync(Documents.Preferences, new YourFeed.Core.Tuning.Preferences { EditionHour = 18 });
+        await Replay("yes");
+        Assert.Equal(["editions/2026-11-28T1700.json", "editions/2026-11-29T1700.json"], await Target.ListAsync(Documents.EditionsFolder));
     }
 
     [Fact]

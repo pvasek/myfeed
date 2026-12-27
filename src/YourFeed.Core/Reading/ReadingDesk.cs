@@ -15,20 +15,21 @@ public sealed record TileView(Tile Tile, bool IsUpdated, bool IsRead);
 
 public sealed record SavedView(Story Story, bool IsRead);
 
-public sealed record LeftOutView(LeftOutItem Item, bool IsKept);
+public sealed record LeftOutView(LeftOutItem Item, bool IsKept, bool IsRead);
 
 public sealed record DayInMenu(DateOnly Date, int Stories);
 
 public sealed record DayPage(DateOnly Date, IReadOnlyList<TileView> Tiles, IReadOnlyList<DayItem> Items);
 
-public sealed record DayItem(string Id, string Title, string? Link, string Outlet, DateTimeOffset Published, string? StoryId);
+public sealed record DayItem(string Id, string Title, string? Link, string Outlet, DateTimeOffset Published, string? StoryId, bool IsRead);
 
 public sealed record StoryPage(Story Story, IReadOnlyList<SourceView> Sources, bool IsSaved, int Feedback, Why Why);
 
 /// <summary>Why a story is where it is: what the edition said, and the settings that apply to its sources.</summary>
 public sealed record Why(string Reason, IReadOnlyList<string> Weights);
 
-public sealed record SourceView(StorySource Source, bool IsNew);
+/// <param name="IsRead">The original was opened. On the page of the story itself, having read the story says nothing.</param>
+public sealed record SourceView(StorySource Source, bool IsNew, bool IsRead);
 
 /// <summary>What the reader sees, and what the reader does. Pages are put together from edition files and the reader's state.</summary>
 public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalTime local)
@@ -50,7 +51,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
             day, editions.Where(e => local.DayOf(e.Slot) == day).SelectMany(e => e.Tiles).Select(t => t.StoryId).Distinct().Count()));
         var mentions = (await store.ReadAsync<StoryMentions>(Documents.Mentions, ct))?.Value ?? StoryMentions.Empty;
         return new FrontPage(Merge(window, mentions, state),
-            [.. window.SelectMany(e => e.LeftOut).Select(i => new LeftOutView(i, state.Kept.ContainsKey(i.ItemId)))],
+            [.. window.SelectMany(e => e.LeftOut).Select(i => new LeftOutView(i, state.Kept.ContainsKey(i.ItemId), state.ReadItems.ContainsKey(i.ItemId)))],
             editions.Count == 0 ? null : editions[0].Slot, state.Undo is not null, state.Saved.Count, [.. days]);
     }
 
@@ -75,10 +76,12 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         var editions = await EditionsAsync(slot => local.DayOf(slot) == day, ct);
         var placed = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value ?? PlacedItems.Empty;
         var channels = await ChannelDirectory.LoadAsync(store, ct);
+        var state = await StateAsync(ct);
         var items = (await new ItemLog(store).ReadAsync(day.AddDays(-1), day.AddDays(8), ct))
             .Where(i => local.DayOf(i.Published) == day).OrderByDescending(i => i.Published)
-            .Select(i => new DayItem(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), i.Published, placed.Items.GetValueOrDefault(i.Id)?.StoryId));
-        return new DayPage(day, [.. Merge(editions, StoryMentions.Empty, await StateAsync(ct)).Select(t => t with { IsUpdated = false })], [.. items]);
+            .Select(i => (Item: i, Place: placed.Items.GetValueOrDefault(i.Id)))
+            .Select(i => new DayItem(i.Item.Id, i.Item.Title, i.Item.Link, channels.NameOf(i.Item.ChannelId), i.Item.Published, i.Place?.StoryId, state.HasReadItem(i.Item.Id, i.Place)));
+        return new DayPage(day, [.. Merge(editions, StoryMentions.Empty, state).Select(t => t with { IsUpdated = false })], [.. items]);
     }
 
     public async Task<StoryPage?> StoryAsync(string id, CancellationToken ct = default)
@@ -88,7 +91,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         var state = (await StateAsync(ct)).At(now);
         var tiles = InWindow(await EditionsAsync(slot => slot > now - ShownAtMost, ct), state, now).SelectMany(e => e.Tiles).Where(t => t.StoryId == id).ToList();
         var added = tiles.Count > 0 && tiles.All(t => t.Updated) ? tiles.SelectMany(t => t.Items).ToHashSet() : [];
-        return new StoryPage(story, [.. story.Sources.Select(s => new SourceView(s, added.Contains(s.ItemId)))], state.Saved.ContainsKey(id),
+        return new StoryPage(story, [.. story.Sources.Select(s => new SourceView(s, added.Contains(s.ItemId), state.ReadItems.ContainsKey(s.ItemId)))], state.Saved.ContainsKey(id),
             state.Feedback.GetValueOrDefault(id), new Why(story.Reason, await WeightsOfAsync(story, ct)));
     }
 
@@ -120,12 +123,33 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
     {
         if (!IsId(id) || (await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value is not { } story) return;
         var now = clock.GetUtcNow();
-        await ChangeAsync(s => s with
-        {
-            Read = new Dictionary<string, ReaderState.Opening>(s.Read.Where(r => r.Value.At > now - RemembersReadFor)) { [id] = new(story.Updated, now) },
-        }, ct);
+        await ChangeAsync(s => Opened(s, story, now), ct);
         await RecordAsync("open", id, ct);
     }
+
+    /// <summary>The original of an item was opened. Gives the story that is read with it, because this was the last of its sources.</summary>
+    public async Task<string?> OpenedItemAsync(string itemId, CancellationToken ct = default)
+    {
+        if (!IsId(itemId)) return null;
+        var now = clock.GetUtcNow();
+        var storyId = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value.Items.GetValueOrDefault(itemId)?.StoryId;
+        var story = storyId is null ? null : (await store.ReadAsync<Story>(Documents.Story(storyId), ct))?.Value;
+        var (isRead, wasRead) = (false, false);
+        await ChangeAsync(s =>
+        {
+            wasRead = story is not null && s.HasRead(story.Id, story.Updated);
+            s = s with { ReadItems = new Dictionary<string, DateTimeOffset>(s.ReadItems.Where(r => r.Value > now - RemembersReadFor)) { [itemId] = now } };
+            isRead = story is not null && story.Sources.All(x => s.HasReadItem(x.ItemId, new PlacedItems.Place(story.Id, x.Added)));
+            return isRead ? Opened(s, story!, now) : s;
+        }, ct);
+        if (isRead && !wasRead) await RecordAsync("open", story!.Id, ct);
+        return isRead ? story!.Id : null;
+    }
+
+    private static ReaderState Opened(ReaderState s, Story story, DateTimeOffset now) => s with
+    {
+        Read = new Dictionary<string, ReaderState.Opening>(s.Read.Where(r => r.Value.At > now - RemembersReadFor)) { [story.Id] = new(story.Updated, now) },
+    };
 
     /// <summary>False when there is no such story.</summary>
     public async Task<bool> SaveAsync(string id, CancellationToken ct = default)

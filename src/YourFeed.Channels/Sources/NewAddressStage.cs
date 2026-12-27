@@ -52,7 +52,7 @@ public sealed class NewAddressStage(IWebFetcher web, IDocumentStore store, TimeP
                 : isSameTitle ? "It has the same title." : "Nothing connects it to the old one, so look before you confirm.";
             var last = f.Latest.Select(e => e.Published).Max();
             return new Suggestion(Suggestion.IdFor(handle, "replace " + channel.Id + " " + f.Address), handle, ChannelKind.Feed, f.Address, f.Title, where + " " + evidence, common > 0 || isSameTitle)
-            { Replaces = channel.Id, LastPost = last, IsActive = last > now.AddDays(-30) };
+            { Replaces = channel.Id, LastPost = last };
         })];
     }
 }

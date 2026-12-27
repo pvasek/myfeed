@@ -1,8 +1,11 @@
 namespace YourFeed.Core;
 
-/// <summary>What the owner can change.</summary>
+/// <summary>What everyone can change for themselves.</summary>
 public sealed record Settings
 {
+    /// <summary>The setup for new people was finished or skipped.</summary>
+    public bool IsSetUp { get; init; }
+
     public NitterSettings Nitter { get; init; } = new(false, ["nitter.netbub.com", "nitter.mie.foundation", "nitter.kareem.one", "nitter.mizuki.st"]);
 
     public XSettings X { get; init; } = new([], 20, 10);

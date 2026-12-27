@@ -15,8 +15,9 @@ public sealed record ApprovedList(IReadOnlyList<Approved> People)
 public enum Approval { Added, HadAccess, NotAnAddress }
 
 /// <summary>Who may use the app: the administrator, who comes from the settings, and the people the administrator approves.</summary>
+/// <param name="store">The whole storage, not one person's part of it.</param>
 /// <param name="administrator">One email address. Anything else means there is no administrator.</param>
-public sealed class AccessDesk(IDocumentStore store, TimeProvider clock, string? administrator)
+public sealed class AccessDesk(IDocumentStore store, ISecretStore secrets, TimeProvider clock, string? administrator)
 {
     private const int LongestAddress = 254;
 
@@ -30,6 +31,10 @@ public sealed class AccessDesk(IDocumentStore store, TimeProvider clock, string?
 
     public async Task<IReadOnlyList<Approved>> ApprovedAsync(CancellationToken ct = default) =>
         ((await store.ReadAsync<ApprovedList>(Documents.Approved, ct))?.Value ?? ApprovedList.Empty).People;
+
+    /// <summary>Everyone who has a feed.</summary>
+    public async Task<IReadOnlyList<string>> EveryoneAsync(CancellationToken ct = default) =>
+        [.. new[] { Administrator }.OfType<string>().Concat((await ApprovedAsync(ct)).Select(p => p.Email)).Distinct()];
 
     public async Task<Approval> ApproveAsync(string typed, CancellationToken ct = default)
     {
@@ -46,10 +51,13 @@ public sealed class AccessDesk(IDocumentStore store, TimeProvider clock, string?
         return result;
     }
 
-    /// <summary>False when the person wasn't on the list.</summary>
+    /// <summary>Deletes the person's keys too. Their feed stays, in case they come back. False when the person wasn't on the list.</summary>
     public async Task<bool> RemoveAsync(string typed, CancellationToken ct = default)
     {
         var email = AddressOf(typed);
+        if (email is null || (await ApprovedAsync(ct)).All(p => p.Email != email)) return false;
+        // The keys first: if that fails, the person is still listed and can be removed again.
+        if (email != Administrator) await KeysDesk.ForgetAsync(secrets, User.IdOf(email), ct);
         var wasThere = false;
         await store.UpdateAsync<ApprovedList>(Documents.Approved, list =>
         {

@@ -2,8 +2,8 @@ using YourFeed.Storage;
 
 namespace YourFeed.Core.Tuning;
 
-/// <summary>The channels of the last bulk archiving, for its undo.</summary>
-public sealed record LastArchive(IReadOnlyList<string> Channels);
+/// <summary>The channels that were last archived or removed in one step, for its undo.</summary>
+public sealed record LastArchive(IReadOnlyList<string> Channels, ChannelState To = ChannelState.Archived);
 
 /// <summary>Puts channels away that bring nothing any more.</summary>
 public sealed class ArchiveDesk(IDocumentStore store, TimeProvider clock)
@@ -13,7 +13,16 @@ public sealed class ArchiveDesk(IDocumentStore store, TimeProvider clock)
     public Task<bool> RestoreAsync(string id, CancellationToken ct = default) => OneAsync(id, ChannelState.Archived, ChannelState.Active, ct);
 
     /// <summary>Archives everything silent for over three years or broken.</summary>
-    public async Task<int> ArchiveDeadAsync(CancellationToken ct = default)
+    public Task<int> ArchiveDeadAsync(CancellationToken ct = default) => PutDeadAwayAsync(ChannelState.Archived, ct);
+
+    /// <summary>Removes the same ones, so that they are no longer on the page either.</summary>
+    public Task<int> RemoveDeadAsync(CancellationToken ct = default) => PutDeadAwayAsync(ChannelState.Removed, ct);
+
+    /// <summary>What the last step did, while it can be undone.</summary>
+    public async Task<ChannelState?> CanUndoAsync(CancellationToken ct = default) =>
+        (await store.ReadAsync<LastArchive>(Documents.LastArchive, ct))?.Value is { Channels.Count: > 0 } last ? last.To : null;
+
+    private async Task<int> PutDeadAwayAsync(ChannelState to, CancellationToken ct)
     {
         var health = (await store.ReadAsync<HealthList>(Documents.Health, ct))?.Value ?? HealthList.Empty;
         var now = clock.GetUtcNow();
@@ -21,16 +30,16 @@ public sealed class ArchiveDesk(IDocumentStore store, TimeProvider clock)
             .Where(c => c.State == ChannelState.Active && ChannelHealthGroups.Of(health.Of(c.Id), now) is (HealthGroup.Silent or HealthGroup.Broken))
             .Select(c => c.Id).ToList();
         // Remembered first: undoing something that didn't happen does no harm.
-        await store.UpdateAsync<LastArchive>(Documents.LastArchive, _ => new LastArchive(dead), ct);
-        return (await MoveAsync(dead, ChannelState.Active, ChannelState.Archived, ct)).Count;
+        await store.UpdateAsync<LastArchive>(Documents.LastArchive, _ => new LastArchive(dead, to), ct);
+        return (await MoveAsync(dead, ChannelState.Active, to, ct)).Count;
     }
 
-    /// <summary>Restores those of the last bulk archiving that are still archived.</summary>
+    /// <summary>Restores those of the last step that are still as it left them.</summary>
     public async Task<int> UndoAsync(CancellationToken ct = default)
     {
-        var last = (await store.ReadAsync<LastArchive>(Documents.LastArchive, ct))?.Value.Channels ?? [];
-        var restored = await MoveAsync(last, ChannelState.Archived, ChannelState.Active, ct);
-        if (last.Count > 0) await store.UpdateAsync<LastArchive>(Documents.LastArchive, _ => new LastArchive([]), ct);
+        var last = (await store.ReadAsync<LastArchive>(Documents.LastArchive, ct))?.Value ?? new LastArchive([]);
+        var restored = await MoveAsync(last.Channels, last.To, ChannelState.Active, ct);
+        if (last.Channels.Count > 0) await store.UpdateAsync<LastArchive>(Documents.LastArchive, _ => new LastArchive([]), ct);
         return restored.Count;
     }
 

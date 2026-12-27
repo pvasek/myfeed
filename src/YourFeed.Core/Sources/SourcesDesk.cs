@@ -9,11 +9,7 @@ public sealed record NewChannel(ChannelKind Kind, string Address, string Title)
     public ChannelState State { get; init; } = ChannelState.Active;
 }
 
-public sealed record SourcesPage(IReadOnlyList<PersonView> People, IReadOnlyList<ChannelView> Others)
-{
-    public int Covered => People.Count(p => p.IsCovered);
-    public int NotCovered => People.Count - Covered;
-}
+public sealed record SourcesPage(IReadOnlyList<PersonView> People, IReadOnlyList<ChannelView> Others);
 
 /// <param name="IsCovered">At least one channel of the person is read.</param>
 public sealed record PersonView(Person Person, IReadOnlyList<ChannelView> Channels, bool IsCovered);
@@ -23,18 +19,19 @@ public sealed record ChannelView(Channel Channel, ChannelHealth Health);
 /// <summary>What the reader follows, and changes to it.</summary>
 public sealed class SourcesDesk(IDocumentStore store, TimeProvider clock)
 {
-    /// <summary>Read, and with a post in the last 30 days as far as is known.</summary>
-    private bool IsActive(ChannelView c) =>
-        Coverage.IsActive(c.Channel, c.Health, Now);
+    private const int FailuresAtMost = 5;
+
+    private bool IsActive(ChannelView c) => Coverage.IsActive(c.Channel, c.Health, Now);
 
     private DateTimeOffset Now => clock.GetUtcNow();
 
+    /// <summary>Everyone and everything followed. What the app has put aside isn't part of it.</summary>
     public async Task<SourcesPage> PageAsync(CancellationToken ct = default)
     {
         var health = (await store.ReadAsync<HealthList>(Documents.Health, ct))?.Value ?? HealthList.Empty;
-        var people = ((await store.ReadAsync<PeopleList>(Documents.People, ct))?.Value ?? PeopleList.Empty).People;
+        var people = ((await store.ReadAsync<PeopleList>(Documents.People, ct))?.Value ?? PeopleList.Empty).People.Where(p => !p.IsRemoved).ToList();
         var channels = ((await store.ReadAsync<ChannelList>(Documents.Channels, ct))?.Value ?? ChannelList.Empty).Channels
-            .Where(c => c.State != ChannelState.Removed)
+            .Where(c => c.State is ChannelState.Active or ChannelState.Archived)
             .Select(c => new ChannelView(c, health.Of(c.Id))).ToList();
 
         var onX = ((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()).X.Handles.Select(Person.IdFor).ToHashSet();
@@ -65,6 +62,52 @@ public sealed class SourcesDesk(IDocumentStore store, TimeProvider clock)
     }
 
     public Task<bool> RemoveAsync(string id, CancellationToken ct = default) => ChangeOneAsync(id, c => c with { State = ChannelState.Removed }, ct);
+
+    /// <summary>
+    /// Stops following someone everywhere. Their places are only put aside, so that following them again brings these back,
+    /// except the ones that were removed one by one.
+    /// </summary>
+    public async Task<bool> RemovePersonAsync(string id, CancellationToken ct = default)
+    {
+        Person? person = null;
+        await store.UpdateAsync<PeopleList>(Documents.People, current =>
+        {
+            current ??= PeopleList.Empty;
+            person = current.People.FirstOrDefault(p => p.Id == id && !p.IsRemoved);
+            return person is null ? current : new PeopleList([.. current.People.Select(p => p.Id == id ? p with { IsRemoved = true } : p)]);
+        }, ct);
+        if (person is null) return false;
+        if (person.XHandle is { } handle) await new XDesk(store, clock).RemoveAsync(handle, ct);
+        await ChangeAsync(channels => [.. channels.Select(c => c.PersonId == id && c.State == ChannelState.Active ? c with { State = ChannelState.Dormant } : c)], ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts accounts aside that stand in for someone's X and no longer do: read, but without a post in 60 days, or failing five
+    /// times in a row.
+    /// </summary>
+    public async Task<int> PutAsideAsync(CancellationToken ct = default)
+    {
+        var health = (await store.ReadAsync<HealthList>(Documents.Health, ct))?.Value ?? HealthList.Empty;
+        bool IsOver(Channel c) => c.State == ChannelState.Active && Coverage.IsAccount(c.Kind) && health.Of(c.Id) is var h
+            && (h.Failures >= FailuresAtMost || (h.LastSuccess is not null && !Coverage.Works(c.Kind, h.NewestEntry, Now)));
+        var count = 0;
+        await ChangeAsync(channels =>
+        {
+            count = channels.Count(IsOver);
+            return count == 0 ? channels : [.. channels.Select(c => IsOver(c) ? c with { State = ChannelState.Dormant } : c)];
+        }, ct);
+        return count;
+    }
+
+    /// <summary>Reads channels again that had been put aside, the next time at once.</summary>
+    public async Task BringBackAsync(IReadOnlyCollection<string> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0) return;
+        await ChangeAsync(channels => [.. channels.Select(c => c.State == ChannelState.Dormant && ids.Contains(c.Id) ? c with { State = ChannelState.Active } : c)], ct);
+        // What was known about it is from before.
+        await store.UpdateAsync<HealthList>(Documents.Health, h => new HealthList((h ?? HealthList.Empty).Channels.Where(p => !ids.Contains(p.Key)).ToDictionary()), ct);
+    }
 
     public async Task<bool> RenameAsync(string id, string title, CancellationToken ct = default)
     {

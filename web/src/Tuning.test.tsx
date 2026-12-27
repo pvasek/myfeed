@@ -6,19 +6,24 @@ const channel = (id: string, more: object = {}) => ({
   id, kind: 'Feed', address: `https://${id}.example/feed`, title: `Channel ${id}`, state: 'Active', isMirror: false, isDigest: false, labels: [],
   lastPost: '2026-11-27T10:00:00Z', failures: 0, lastError: null, weight: null, received: 0, kept: 0, suggested: null, group: 'Recent', isUnusuallySilent: false, ...more,
 });
-const sources = (more: object = {}) => ({ people: [], others: [], suggestions: [], queued: 0, nitter: false, x: { handles: [], monthlyLimit: 20, perDay: 10, spent: 0, hasToken: true }, covered: 0, notCovered: 0, canUndoArchive: false, ...more });
+const sources = (more: object = {}) => ({ people: [], others: [], suggestions: [], queued: 0, x: { hasToken: true, isLimitReached: false }, canUndo: null, ...more });
 const costs = [{ model: 'claude-haiku-5-5', perMonth: 0.45 }, { model: 'claude-sonnet-5-6', perMonth: 9 }, { model: 'claude-opus-5-5', perMonth: 18 }];
 const tuning = (more: object = {}) => ({
-  topics: [], howMuch: 'Normal', perPerson: 5, learned: [], limit: 20, steps: [{ step: 'edition', model: 'claude-opus-5-5', costs }], ...more,
+  topics: [], editionHour: 6, howMuch: 'Normal', perPerson: 5, learned: [], limit: 20, steps: [{ step: 'edition', model: 'claude-opus-5-5', costs }], ...more,
 });
-const show = (s: object = {}, t: object = {}, answers: object = {}) =>
-  open('/sources', { '/api/front': front([]), '/api/sources': sources(s), '/api/tuning': tuning(t), ...answers });
+const show = (s: object = {}, answers: object = {}) =>
+  open('/sources', { '/api/front': front([]), '/api/sources': sources(s), ...answers });
+const showSettings = (t: object = {}) => open('/settings', { '/api/front': front([]), '/api/keys': { claude: null, x: null }, '/api/tuning': tuning(t) });
 const region = (name: RegExp) => screen.findByRole('region', { name });
+const list = () => region(/Your sources/);
+const openLine = async (name: string) => userEvent.click(within(await list()).getByRole('button', { name: `Change ${name}` }));
 
 describe('weights', () => {
   test('a source is boosted and muted with one press, and pressing again takes it back', async () => {
     const { server } = show({ others: [channel('a', { weight: 'Boost' })] });
-    const group = within(await region(/Other sources/)).getByRole('group', { name: 'Weight of Channel a' });
+    expect((await list()).textContent).toContain('Boosted');
+    await openLine('Channel a');
+    const group = within(await list()).getByRole('group', { name: 'Weight of Channel a' });
     expect(within(group).getByRole('button', { name: 'Boost' }).getAttribute('aria-pressed')).toBe('true');
     await userEvent.click(within(group).getByRole('button', { name: 'Mute' }));
     await userEvent.click(within(group).getByRole('button', { name: 'Boost' }));
@@ -27,15 +32,16 @@ describe('weights', () => {
   });
 
   test('a person is weighted as a whole', async () => {
-    const { server } = show({ people: [{ id: 'p', name: 'Ann', handle: 'ann', isCovered: true, weight: null, channels: [] }], covered: 1 });
-    const group = within(await region(/People/)).getByRole('group', { name: 'Weight of Ann' });
+    const { server } = show({ people: [{ id: 'p', name: 'Ann', handle: 'ann', weight: null, channels: [channel('a')] }] });
+    await openLine('@ann');
+    const group = within(await list()).getByRole('group', { name: 'Weight of @ann' });
     await userEvent.click(within(group).getByRole('button', { name: 'Boost' }));
     expect(server.sent[0]).toEqual({ method: 'PUT', url: '/api/sources/people/p/weight', body: { weight: 'Boost' } });
   });
 
   test('counts are shown, and the suggestion is applied with one press', async () => {
     const { server } = show({ others: [channel('a', { received: 20, kept: 1, suggested: 'Mute' })] });
-    const others = await region(/Other sources/);
+    const others = await list();
     expect(within(others).getByText(/1 of 20 kept/)).toBeTruthy();
     await userEvent.click(within(others).getByRole('button', { name: 'Mute Channel a as suggested' }));
     expect(server.sent[0]!.body).toEqual({ weight: 'Mute' });
@@ -43,7 +49,7 @@ describe('weights', () => {
 
   test('a suggestion that is already set is not made', async () => {
     show({ others: [channel('a', { received: 20, kept: 1, suggested: 'Mute', weight: 'Mute' })] });
-    await region(/Other sources/);
+    await list();
     expect(screen.queryByRole('button', { name: /as suggested/ })).toBeNull();
   });
 });
@@ -51,33 +57,24 @@ describe('weights', () => {
 describe('health', () => {
   const others = [channel('a'), channel('b', { group: 'Silent' }), channel('c', { group: 'Broken', failures: 9, lastError: 'Gone.' }), channel('d', { group: 'Broken', failures: 9, lastError: 'Gone.' })];
 
-  test('sources are counted by health', async () => {
-    show({ others });
-    const box = await region(/Health/);
-    expect(box.textContent).toMatch(/1.*last 30 days.*1.*over three years.*2.*broken/is);
-  });
-
   test('silent and broken ones are archived in one step, with undo', async () => {
-    const { server } = show({ others }, {}, { 'POST /api/sources/archive-dead': { archived: 3 } });
-    await userEvent.click(within(await region(/Health/)).getByRole('button', { name: 'Archive the 3 silent and broken sources' }));
+    const { server } = show({ others }, { 'POST /api/sources/archive-dead': { archived: 3 } });
+    await userEvent.click(within(await list()).getByRole('button', { name: 'Archive them' }));
+    expect((await list()).textContent).toMatch(/3 sources have been silent for over three years or can’t be read/);
     expect(server.sent[0]!.url).toBe('/api/sources/archive-dead');
   });
 
+  test('or removed, also with undo', async () => {
+    const { server } = show({ others, canUndo: 'Removed' }, { 'POST /api/sources/remove-dead': { removed: 3 } });
+    await userEvent.click(within(await list()).getByRole('button', { name: 'Remove them' }));
+    expect(server.sent[0]!.url).toBe('/api/sources/remove-dead');
+    expect(within(await list()).getByRole('button', { name: 'Undo removing' })).toBeTruthy();
+  });
+
   test('undo is offered while it is possible', async () => {
-    const { server } = show({ others: [channel('a')], canUndoArchive: true }, {}, { 'POST /api/sources/archive-dead/undo': { restored: 3 } });
-    await userEvent.click(within(await region(/Health/)).getByRole('button', { name: 'Undo archiving' }));
+    const { server } = show({ others: [channel('a')], canUndo: 'Archived' }, { 'POST /api/sources/archive-dead/undo': { restored: 3 } });
+    await userEvent.click(within(await list()).getByRole('button', { name: 'Undo archiving' }));
     expect(server.sent[0]!.url).toBe('/api/sources/archive-dead/undo');
-  });
-
-  test('one that is archived can be restored', async () => {
-    const { server } = show({ others: [channel('a', { state: 'Archived' })] });
-    await userEvent.click(within(await region(/Other sources/)).getByRole('button', { name: 'Restore Channel a' }));
-    expect(server.sent[0]!.url).toBe('/api/sources/channels/a/restore');
-  });
-
-  test('unusual silence is flagged', async () => {
-    show({ others: [channel('a', { isUnusuallySilent: true })] });
-    expect(within(await region(/Other sources/)).getByText('Unusually silent')).toBeTruthy();
   });
 });
 
@@ -85,7 +82,7 @@ describe('topics', () => {
   const topics = [{ id: 't', name: 'Databases', weight: 'Normal' }];
 
   test('are listed, weighted and removed', async () => {
-    const { server } = show({}, { topics });
+    const { server } = showSettings({ topics });
     const box = await region(/Topics/);
     await userEvent.click(within(within(box).getByRole('group', { name: 'Weight of Databases' })).getByRole('button', { name: 'Boost' }));
     await userEvent.click(within(box).getByRole('button', { name: 'Remove Databases' }));
@@ -94,7 +91,7 @@ describe('topics', () => {
   });
 
   test('are renamed', async () => {
-    const { server } = show({}, { topics });
+    const { server } = showSettings({ topics });
     const box = await region(/Topics/);
     await userEvent.click(within(box).getByRole('button', { name: 'Rename Databases' }));
     await userEvent.clear(within(box).getByLabelText('New name'));
@@ -103,15 +100,25 @@ describe('topics', () => {
   });
 
   test('are added', async () => {
-    const { server } = show();
+    const { server } = showSettings();
     await userEvent.type(within(await region(/Topics/)).getByLabelText('New topic'), 'Compilers{Enter}');
     expect(server.sent[0]).toEqual({ method: 'POST', url: '/api/tuning/topics', body: { name: 'Compilers' } });
   });
 });
 
+describe('daily edition', () => {
+  test('its time is chosen', async () => {
+    const { server } = showSettings({ editionHour: 6 });
+    const select = within(await region(/Daily edition/)).getByLabelText('Comes out from') as HTMLSelectElement;
+    expect([select.value, select.options.length, select.selectedOptions[0]!.textContent]).toEqual(['6', 24, '6:00']);
+    await userEvent.selectOptions(select, '18:00');
+    expect(server.sent[0]).toEqual({ method: 'PUT', url: '/api/tuning/edition-hour', body: { value: 18 } });
+  });
+});
+
 describe('length', () => {
   test('how much to keep is chosen', async () => {
-    const { server } = show();
+    const { server } = showSettings();
     const box = await region(/Length/);
     expect((within(box).getByRole('radio', { name: 'Normal' }) as HTMLInputElement).checked).toBe(true);
     await userEvent.click(within(box).getByRole('radio', { name: 'Less' }));
@@ -119,7 +126,7 @@ describe('length', () => {
   });
 
   test('the limit per person is set', async () => {
-    const { server } = show();
+    const { server } = showSettings();
     const input = within(await region(/Length/)).getByLabelText(/one person a day/);
     await userEvent.clear(input);
     await userEvent.type(input, '3{Enter}');
@@ -131,7 +138,7 @@ describe('learned', () => {
   const learned = [{ id: 'x', text: 'Likes Ann.', isMine: false }, { id: 'y', text: 'My words.', isMine: true }];
 
   test('sentences are shown, edited and deleted', async () => {
-    const { server } = show({}, { learned });
+    const { server } = showSettings({ learned });
     const box = await region(/learned/i);
     expect(within(box).getByText('My words.').closest('li')!.textContent).toContain('Yours');
     await userEvent.click(within(box).getByRole('button', { name: 'Delete “Likes Ann.”' }));
@@ -143,14 +150,14 @@ describe('learned', () => {
   });
 
   test('nothing learned yet explains itself', async () => {
-    show();
+    showSettings();
     expect((await region(/learned/i)).textContent).toMatch(/Nothing yet/);
   });
 });
 
 describe('spending', () => {
   test('the limit is set', async () => {
-    const { server } = show();
+    const { server } = showSettings();
     const input = within(await region(/Claude/)).getByLabelText(/limit/i);
     await userEvent.clear(input);
     await userEvent.type(input, '12.5{Enter}');
@@ -158,7 +165,7 @@ describe('spending', () => {
   });
 
   test('models are chosen with their expected cost', async () => {
-    const { server } = show();
+    const { server } = showSettings();
     const select = within(await region(/Claude/)).getByLabelText('Grouping and ranking') as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual(['Haiku 5.5, about $0.45 a month', 'Sonnet 5.6, about $9.00 a month', 'Opus 5.5, about $18.00 a month']);
     expect(select.value).toBe('claude-opus-5-5');
@@ -167,7 +174,7 @@ describe('spending', () => {
   });
 
   test('without enough use no cost is claimed', async () => {
-    show({}, { steps: [{ step: 'edition', model: 'claude-opus-5-5', costs: costs.map((c) => ({ ...c, perMonth: null })) }] });
+    showSettings({ steps: [{ step: 'edition', model: 'claude-opus-5-5', costs: costs.map((c) => ({ ...c, perMonth: null })) }] });
     const select = within(await region(/Claude/)).getByLabelText('Grouping and ranking') as HTMLSelectElement;
     expect(select.options[0]!.textContent).toBe('Haiku 5.5');
   });

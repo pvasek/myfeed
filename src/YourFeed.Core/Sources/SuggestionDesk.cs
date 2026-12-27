@@ -18,27 +18,50 @@ public sealed partial class SuggestionDesk(IDocumentStore store, TimeProvider cl
         return ([.. words[true].DistinctBy(Person.IdFor)], [.. words[false]]);
     }
 
-    /// <summary>Adds a person for every handle in a text: plain, with an at sign, or as a link. Returns the new ones.</summary>
+    /// <summary>
+    /// Adds a person for every handle in a text: plain, with an at sign, or as a link. Returns the new ones. Someone who was
+    /// removed comes back with the places where they were read.
+    /// </summary>
     public async Task<IReadOnlyList<Person>> AddHandlesAsync(string text, CancellationToken ct = default)
     {
         var people = Read(text).Handles.Select(h => new Person(Person.IdFor(h), h, h)).ToList();
         IReadOnlyList<Person> added = [];
+        HashSet<string> back = [];
         await store.UpdateAsync<PeopleList>(Documents.People, current =>
         {
             current ??= PeopleList.Empty;
-            added = [.. people.Where(p => current.People.All(k => k.Id != p.Id))];
-            return added.Count == 0 ? current : new PeopleList([.. current.People, .. added]);
+            back = [.. current.People.Where(k => k.IsRemoved && people.Any(p => p.Id == k.Id)).Select(k => k.Id)];
+            added = [.. people.Where(p => back.Contains(p.Id) || current.People.All(k => k.Id != p.Id))];
+            return added.Count == 0 ? current
+                : new PeopleList([.. current.People.Select(k => back.Contains(k.Id) ? k with { IsRemoved = false } : k), .. added.Where(p => !back.Contains(p.Id))]);
         }, ct);
+        if (back.Count > 0)
+            await new SourcesDesk(store, clock).BringBackAsync([.. ((await store.ReadAsync<ChannelList>(Documents.Channels, ct))?.Value ?? ChannelList.Empty).Channels
+                .Where(c => c.State == ChannelState.Dormant && back.Contains(c.PersonId ?? "")).Select(c => c.Id)], ct);
         return added;
     }
 
     public async Task<IReadOnlyList<Suggestion>> WaitingAsync(CancellationToken ct = default) =>
         ((await store.ReadAsync<SuggestionList>(Documents.Suggestions, ct))?.Value ?? SuggestionList.Empty).Suggestions;
 
+    /// <summary>
+    /// Follows what is certainly theirs, and keeps the rest for the reader to decide. What no longer works is left out, and so is
+    /// a copy of someone's posts on X when these are read on X itself.
+    /// </summary>
+    public async Task<(IReadOnlyList<Suggestion> Followed, IReadOnlyList<Suggestion> Waiting)> TakeAsync(IReadOnlyCollection<Suggestion> found, bool hasXToken, CancellationToken ct = default)
+    {
+        var onX = hasXToken ? ((await store.ReadAsync<Settings>(Documents.Settings, ct))?.Value ?? new Settings()).X.Handles.Select(Person.IdFor).ToHashSet() : [];
+        var working = found.Where(s => Coverage.Works(s.Kind, s.LastPost, clock.GetUtcNow()) && !(s.IsMirror && onX.Contains(Person.IdFor(s.Handle)))).ToList();
+        await AddAsync(working, ct);
+        var certain = working.Where(s => s.IsStrong && !s.IsMirror).ToList();
+        foreach (var s in certain) await ConfirmAsync(s.Id, ct);
+        return (certain, [.. working.Except(certain)]);
+    }
+
     public Task AddAsync(IReadOnlyCollection<Suggestion> found, CancellationToken ct = default) => found.Count == 0 ? Task.CompletedTask :
         ChangeAsync(s => [.. s.Where(k => found.All(f => f.Id != k.Id)), .. found], ct);
 
-    /// <summary>The channel becomes the person's. An inactive one is kept on file and not read.</summary>
+    /// <summary>The channel becomes the person's.</summary>
     public async Task<bool> ConfirmAsync(string id, CancellationToken ct = default)
     {
         if ((await WaitingAsync(ct)).FirstOrDefault(s => s.Id == id) is not { } suggestion) return false;
@@ -52,7 +75,6 @@ public sealed partial class SuggestionDesk(IDocumentStore store, TimeProvider cl
         await new SourcesDesk(store, clock).AddAsync(new NewChannel(suggestion.Kind, suggestion.Address, suggestion.Title)
         {
             PersonId = Person.IdFor(suggestion.Handle), IsMirror = suggestion.IsMirror,
-            State = suggestion.LastPost is { } last && last < clock.GetUtcNow().AddDays(-30) ? ChannelState.Dormant : ChannelState.Active,
         }, ct);
         await ChangeAsync(s => [.. s.Where(k => k.Id != id)], ct);
         return true;

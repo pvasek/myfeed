@@ -3,10 +3,11 @@ import { send, useApi, useChange } from './api';
 import { LeftOut } from './LeftOut';
 import { Link } from './router';
 import { lastOpened, Tile } from './Tile';
-import type { FrontData, Spending } from './types';
+import type { FrontData, Keys, Spending } from './types';
 
 export function FrontPage({ front, error: loadError, reload }: { front?: FrontData; error?: string; reload: () => Promise<void> }) {
   const spending = useApi<Spending>('/api/spending');
+  const keys = useApi<Keys>('/api/keys').data;
   const { error, change } = useChange();
   const [last] = useState(lastOpened);
   const newest = front?.newest ?? null;
@@ -25,10 +26,13 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
     <main className="front">
       {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
       {error && <p role="alert" className="notice warn">{error}</p>}
+      {keys && !keys.claude && (
+        <p className="notice warn">Claude doesn’t sort or summarize anything yet, because it needs your own key. Add it in <Link href="/settings"><u>Settings</u></Link>.</p>
+      )}
       {spending.data?.limitReached && (
         <p className="notice warn">This month’s spending limit for Claude has been reached. New items are shown unscreened.</p>
       )}
-      {front && front.newest === null && <p className="notice">There is no edition yet. The first one is built after the next collection.</p>}
+      {front && front.newest === null && <p className="notice">There is no edition yet. The first one is built after the next collection from your sources. <Link href="/welcome"><u>Go through the setup</u></Link></p>}
       {front && front.newest !== null && front.tiles.length === 0 && (
         <div className="done">
           <span>Nothing new since your last visit.</span>

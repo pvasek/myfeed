@@ -9,7 +9,13 @@ public static class AccessApi
 
     public static void MapAccess(this WebApplication app)
     {
-        app.MapGet("/api/me", (HttpContext context) => Visitor.Of(context));
+        app.MapGet("/api/me", async (Visitor visitor, SetupDesk setup, CancellationToken ct) =>
+            new { visitor.Email, visitor.IsAdministrator, visitor.IsSignedIn, IsSetUp = await setup.IsDoneAsync(ct) });
+        app.MapPost("/api/me/setup", async (SetupDesk setup, CancellationToken ct) =>
+        {
+            await setup.FinishAsync(ct);
+            return Results.NoContent();
+        });
 
         var list = app.MapGroup("/api/access").AddEndpointFilter(async (call, next) =>
             Visitor.Of(call.HttpContext).IsAdministrator ? await next(call) : Results.StatusCode(StatusCodes.Status403Forbidden));

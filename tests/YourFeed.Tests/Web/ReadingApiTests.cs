@@ -83,6 +83,23 @@ public sealed class ReadingApiTests : IDisposable
     public async Task An_unknown_story_is_not_found(string path) => Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(path)).StatusCode);
 
     [Fact]
+    public async Task Opening_an_original_over_http_marks_it_and_its_story()
+    {
+        await _app.Store.TryCreateAsync(Documents.Placed, new PlacedItems(new Dictionary<string, PlacedItems.Place> { ["i1"] = new("s1", Slot), ["i2"] = new(null, Slot) }));
+        async Task<string?> Open(string id) =>
+            (await (await Client().PostAsJsonAsync($"/api/items/{id}/open", new { })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("storyId").GetString();
+
+        Assert.Null(await Open("i2"));
+        Assert.Equal("s1", await Open("i1"));
+
+        var front = await Get("/api/front");
+        Assert.True(front.GetProperty("leftOut")[0].GetProperty("isRead").GetBoolean());
+        Assert.True(front.GetProperty("tiles")[0].GetProperty("isRead").GetBoolean());
+        var source = (await Get("/api/stories/s1")).GetProperty("sources")[0];
+        Assert.Equal(("i1", true), (source.GetProperty("itemId").GetString(), source.GetProperty("isRead").GetBoolean()));
+    }
+
+    [Fact]
     public async Task Saving_works_over_http()
     {
         Assert.Equal(HttpStatusCode.NoContent, await Send(HttpMethod.Put, "/api/saved/s1"));

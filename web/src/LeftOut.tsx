@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { send, useChange } from './api';
+import { Original, useOpened } from './opened';
 import { plural } from './text';
 import type { LeftOutItem } from './types';
 
@@ -12,6 +13,8 @@ export function LeftOut({ items }: { items: LeftOutItem[] }) {
   const [isOpen, setOpen] = useState(false);
   const [kept, setKept] = useState<string[]>([]);
   const { error, change } = useChange();
+  const { isItemRead } = useOpened();
+  const isRead = (i: LeftOutItem) => isItemRead({ id: i.itemId, isRead: i.isRead });
   if (items.length === 0) return null;
 
   const groups = Object.entries(Object.groupBy(items, (i) => i.category)) as [string, LeftOutItem[]][];
@@ -27,10 +30,10 @@ export function LeftOut({ items }: { items: LeftOutItem[] }) {
           <li key={category}>
             <span className="group"><span>{names[category] ?? category}</span><span className="meta">{list.length}</span></span>
             {isOpen && list.map((i) => (
-              <span key={i.itemId} className="one">
+              <span key={i.itemId} className={isRead(i) ? 'one read' : 'one'}>
                 <span>
-                  {i.link ? <a href={i.link} target="_blank" rel="noreferrer">{i.title}</a> : i.title}
-                  <small>{i.outlet} · {i.reason}</small>
+                  {i.link ? <Original id={i.itemId} href={i.link}>{i.title}</Original> : i.title}
+                  <small>{i.outlet} · {i.reason}{isRead(i) && ' · Read'}</small>
                 </span>
                 {i.isKept || kept.includes(i.itemId)
                   ? <small className="meta">in the next edition</small>

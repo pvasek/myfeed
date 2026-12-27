@@ -2,13 +2,16 @@
 
 How Your feed runs in Azure: which resources there are, what each is for, and how they work together.
 Everything here is described in [`infra/main.bicep`](../infra/main.bicep) and put in place by [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
-The steps to set it up are in [Deployment](../agents/specs/deployment.md).
+The "Deploy to Azure" button in the [README](../README.md) applies the same template by hand.
+The steps to set up either are in [Deployment](../agents/specs/deployment.md).
 
 > **Status: not deployed yet.** The template compiles and the image runs locally, but the whole has not run on Azure.
 
 ## Overview
 
-One container image runs as two programs. The **web app** shows the feed and sleeps when nobody reads. The **collector** wakes up every two hours, reads the sources, lets Claude sort and summarize, and stores the result. They never call each other: they share files in Blob Storage. There is no database server.
+One container image runs as two programs. The **web app** shows the feed and sleeps when nobody reads. The **collector** wakes up every two hours and goes through everyone's feeds: it reads the sources, lets Claude sort and summarize, and stores the result. They never call each other: they share files in Blob Storage. There is no database server.
+
+Everyone with access has a feed of their own, in their own folder of the storage, and pays for Claude and X with their own keys. They enter those in the app, so no Claude or X key is part of the deployment ([Settings and setup](../agents/specs/settings.md)).
 
 ### While it runs
 
@@ -49,7 +52,7 @@ flowchart LR
     env["<b>Container Apps</b><br/>web app and collector job"]
     identity["<b>Managed identity</b><br/>who the programs are"]
     blob[("<b>Blob Storage</b><br/>all data")]
-    vault["<b>Key Vault</b><br/>Claude key, X token"]
+    vault["<b>Key Vault</b><br/>everyone's own keys"]
     logs["<b>Log Analytics</b><br/>output and errors"]
     budget["<b>Budget</b><br/>watches the whole group"]
   end
@@ -59,7 +62,7 @@ flowchart LR
   ghcr -->|image| env
   env -->|run as| identity
   identity -->|may change| blob
-  identity -->|may read| vault
+  identity -->|may change| vault
   env -->|write to| logs
   budget --> mail
 ```
@@ -79,7 +82,7 @@ These parts live outside the group:
 | App registration for GitHub | Microsoft Entra, in the subscription's tenant | Lets the GitHub workflow sign in to Azure without a password |
 | Google OAuth client | Google Cloud | Google only signs people in for apps it knows |
 | Image, code, deployment values | GitHub | The registry is free of a fixed fee, unlike Azure's |
-| Claude and X accounts | Anthropic, X | They bill separately, so the Azure budget doesn't include them |
+| Claude and X accounts | Anthropic, X | Everyone brings their own, and is billed there. The Azure budget doesn't include them |
 
 ## Resources in the group
 
@@ -90,9 +93,9 @@ These parts live outside the group:
 | Container Apps environment | `yourfeed` | The place where both programs run | Sends their output to Log Analytics |
 | Container app | `yourfeed` | The web app | 0 to 1 copies, 0.25 CPU, 0.5 GB, HTTPS only |
 | Sign-in settings | part of the web app | Google sign-in before any request reaches the app | Google only; a sign-in lasts 30 days |
-| Container Apps job | `yourfeed-collector` | Collecting and everything Claude does ahead of time | `0 */2 * * *` in UTC, 0.5 CPU, 1 GB, at most 30 minutes, no retry |
-| Storage account | `yourfeed…` | All data: items, stories, pictures, settings, approved people | One private container `data`; no shared keys; replaced files are kept for 14 days |
-| Key Vault | `yourfeed-…` | The Claude key and the X token | Read only by the managed identity |
+| Container Apps job | `yourfeed-collector` | Collecting and everything Claude does ahead of time | `0 */2 * * *` in UTC, 0.5 CPU, 1 GB, at most 90 minutes for everyone's feeds together, no retry |
+| Storage account | `yourfeed…` | All data: the list of approved people, and a folder for each person with items, stories, pictures and settings | One private container `data`; no shared keys; replaced files are kept for 14 days |
+| Key Vault | `yourfeed-…` | Everyone's own Claude key and X token | Written, read and deleted only by the managed identity. A removed key is purged at once |
 | Managed identity | `yourfeed` | Who the two programs are, so they need no passwords for storage or the vault | Two roles, see below |
 | Log Analytics workspace | `yourfeed` | Output and errors of both programs | Kept 30 days, at most 0.1 GB a day |
 | Budget | `yourfeed` | Emails when costs pass $5 and $10 in a month | A warning only; it stops nothing |
@@ -105,12 +108,14 @@ The app runs in at most one copy because it is made for a few readers, not becau
 1. The request reaches Container Apps. If the web app is asleep, it is started first, so the first page takes longer.
 2. The built-in sign-in runs beside the app and sees every request first. Whoever isn't signed in goes to Google.
 3. The app gets the verified email. It lets in the administrator and approved people and refuses everyone else ([Sign-in](../agents/specs/sign-in.md)).
-4. Pages come from files that are already stored. Claude is called only when a story is opened for the first time or a question is asked.
+4. Someone new is led through a short setup: Claude key, sources, topics, X.
+5. Pages come from the reader's own files, which are already stored. Claude is called, with the reader's own key, only when a story is opened for the first time or a question is asked.
 
 ### Every two hours
-1. The job starts and takes a lease in storage. If another run holds it, this one ends at once.
-2. It reads the sources, then Claude screens, groups, ranks and summarizes what is new.
-3. It writes the results to storage and ends. The web app shows them with the next request.
+1. The job starts and goes through the administrator and the approved people, one after the other. What fails for one doesn't stop the others.
+2. For each, it takes a lease on their feed. If another run holds it, that feed is left to the other run.
+3. It reads their sources, and Claude screens what is new, with their key. Once a day, at the hour they chose, Claude also groups and ranks it into the daily edition and summarizes it.
+4. It writes the results to their folder. The web app shows them with the next request.
 
 ### A new version
 
@@ -130,14 +135,15 @@ The template describes the wanted state, so the first deployment creates everyth
 
 | Who | Signs in with | May |
 |---|---|---|
-| The two programs | Managed identity `yourfeed` | Read and write files (Storage Blob Data Contributor, this storage account) and read secrets (Key Vault Secrets User, this vault) |
+| The two programs | Managed identity `yourfeed` | Read and write files (Storage Blob Data Contributor, this storage account) and read, write and delete secrets (Key Vault Secrets Officer, this vault) |
 | The GitHub workflow | Federated credential, only for the `production` environment of this repository | Everything in the resource group (Owner, because it assigns the two roles above) |
-| The administrator | Google account in `ADMIN_EMAIL` | Use the app and approve others |
-| Approved people | Google | Use the app |
+| The administrator | Google account in `ADMIN_EMAIL` | Use their own feed, and approve and remove others |
+| Approved people | Google | Use their own feed |
+| Whoever has access to the resource group in Azure | Azure account | Can give themselves the right to read everyone's data and keys. The app itself shows them to nobody else |
 
 ## What you supply
 
-The template contains no subscription, address, email or key. Everything comes from the GitHub environment `production`.
+The template contains no subscription, address, email or key. Everything comes from the GitHub environment `production`, or from the form that the button opens.
 
 | GitHub name | Type | Bicep parameter | Ends up in |
 |---|---|---|---|
@@ -145,23 +151,22 @@ The template contains no subscription, address, email or key. Everything comes f
 | `AZURE_RESOURCE_GROUP` | Variable | none | Where the template is applied |
 | `GOOGLE_CLIENT_ID` | Variable | `googleClientId` | Sign-in settings |
 | `GOOGLE_CLIENT_SECRET` | Secret | `googleClientSecret` | Secret of the web app |
-| `ADMIN_EMAIL` | Secret | `adminEmail` | Setting of the web app |
-| `CLAUDE_API_KEY` | Secret | `claudeApiKey` | Key Vault |
-| `X_BEARER_TOKEN` | Secret, optional | `xBearerToken` | Key Vault; without it X isn't read |
-| `REGISTRY_TOKEN` | Secret | `registryToken` | Secret of the web app and the job, to fetch the image |
+| `ADMIN_EMAIL` | Secret | `adminEmail` | Setting of both programs |
+| `REGISTRY_TOKEN` | Secret, only for a private image | `registryToken` | Secret of the web app and the job, to fetch the image |
 | `BUDGET_EMAIL` | Secret | `budgetEmail` | Budget |
 | `BUDGET_START` | Variable | `budgetStart` | Budget; first day of the month of the first deployment, never changed later |
-| `TIME_ZONE` | Variable, optional | `timeZone` | Setting of both programs, such as `Europe/Berlin` (the default). Decides when the 6:00, 12:00 and 18:00 editions come out |
+| `TIME_ZONE` | Variable, optional | `timeZone` | Setting of both programs, such as `Europe/Berlin` (the default). Decides what 6:00 means, when the daily edition comes out unless someone chooses another hour |
 
 The workflow adds the image and the registry user itself.
 
 ## Costs
 
-Every resource is billed by use, and none has a fixed monthly price in this setup. Container Apps includes [180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month](https://learn.microsoft.com/en-us/azure/container-apps/billing) for free in each subscription, and a sleeping app costs nothing. With its size and schedule, the collector alone stays within that as long as a run takes less than about 16 minutes on average. Real costs are unknown until the first month has passed. Claude and X have their own limits, set in the app.
+Every resource is billed by use, and none has a fixed monthly price in this setup. Container Apps includes [180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month](https://learn.microsoft.com/en-us/azure/container-apps/billing) for free in each subscription, and a sleeping app costs nothing. With its size and schedule, the collector alone stays within that as long as a run, for everyone together, takes less than about 16 minutes on average. Real costs are unknown until the first month has passed. Claude and X are billed to everyone's own accounts, with limits that each person sets in the app.
 
 ## Known gaps
 
+- **Feeds are collected one after the other.** That is fine for a few people. With many, a run could reach its 90 minutes, and the last ones would wait for the next run.
 - **Data doesn't move by itself.** A new deployment starts empty. Copying existing data into the storage account still has to be prepared.
 - **Sign-in is unproven.** Microsoft doesn't document how Google's verified email arrives. If it differs from what the app expects, the app refuses everyone until it is adjusted.
 - **No backup outside the storage account.** Replaced files are kept for 14 days; that doesn't cover logs that are only added to, or the loss of the whole group.
-- **The registry token expires.** After that the app can't start from zero until the token is replaced.
+- **The registry token expires**, if the image is private. After that the app can't start from zero until the token is replaced.

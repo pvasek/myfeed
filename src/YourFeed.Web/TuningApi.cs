@@ -28,7 +28,7 @@ public static class TuningApi
             return new
             {
                 Topics = (await preferences.TopicsAsync(ct)).Select(t => new { t.Id, t.Name, Weight = t.Weight.ToString() }),
-                HowMuch = set.HowMuch.ToString(), set.PerPerson, Learned = await learned.SentencesAsync(ct),
+                HowMuch = set.HowMuch.ToString(), set.PerPerson, set.EditionHour, Learned = await learned.SentencesAsync(ct),
                 Limit = (await settings.GetAsync(ct)).MonthlyLimit, Steps = await settings.ChoicesAsync(ct),
             };
         });
@@ -49,6 +49,9 @@ public static class TuningApi
         });
         app.MapPut("/api/tuning/per-person", async (Number body, PreferencesDesk desk, CancellationToken ct) =>
             body.value is >= 1 and <= PreferencesDesk.MostPerPerson && await desk.SetPerPersonAsync((int)body.value, ct) ? Results.NoContent() : Results.BadRequest());
+
+        app.MapPut("/api/tuning/edition-hour", async (Number body, PreferencesDesk desk, CancellationToken ct) =>
+            body.value == Math.Truncate(body.value) && body.value is >= 0 and < 24 && await desk.SetEditionHourAsync((int)body.value, ct) ? Results.NoContent() : Results.BadRequest());
 
         app.MapPut("/api/tuning/learned/{id}", async (string id, Text body, LearnedDesk desk, CancellationToken ct) =>
             await desk.EditAsync(id, body.text ?? "", ct) ? Results.NoContent() : Results.NotFound());
@@ -76,6 +79,7 @@ public static class TuningApi
         });
 
         app.MapPost("/api/sources/archive-dead", async (ArchiveDesk desk, CancellationToken ct) => new { Archived = await desk.ArchiveDeadAsync(ct) });
+        app.MapPost("/api/sources/remove-dead", async (ArchiveDesk desk, CancellationToken ct) => new { Removed = await desk.RemoveDeadAsync(ct) });
         app.MapPost("/api/sources/archive-dead/undo", async (ArchiveDesk desk, CancellationToken ct) => new { Restored = await desk.UndoAsync(ct) });
         app.MapPost("/api/sources/channels/{id}/archive", async (string id, ArchiveDesk desk, CancellationToken ct) =>
             await desk.ArchiveAsync(id, ct) ? Results.NoContent() : Results.NotFound());

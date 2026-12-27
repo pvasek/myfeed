@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using YourFeed.Core;
 using YourFeed.Core.Collecting;
+using YourFeed.Core.Editing;
+using YourFeed.Core.Reading;
 using YourFeed.Storage;
 
 namespace YourFeed.Tests.Web;
@@ -42,6 +44,20 @@ public sealed class ItemListTests : IDisposable
         Assert.Equal(day, Assert.Single((await List()).Days).Date);
     }
 
+    [Fact]
+    public async Task What_was_read_is_marked()
+    {
+        _app.Clock.SetUtcNow(At("2026-11-28T12:00Z"));
+        foreach (var name in new[] { "original", "in-a-story", "unread" }) await Add(name, "2026-11-28T06:00Z");
+        await _app.Store.TryCreateAsync(Documents.Placed, new PlacedItems(new Dictionary<string, PlacedItems.Place> { ["in-a-story"] = new("s", At("2026-11-28T07:00Z")) }));
+        await _app.Store.TryCreateAsync(Documents.ReaderState, new ReaderState
+        {
+            ReadItems = new Dictionary<string, DateTimeOffset> { ["original"] = At("2026-11-28T08:00Z") },
+            Read = new Dictionary<string, ReaderState.Opening> { ["s"] = new(At("2026-11-28T07:00Z"), At("2026-11-28T08:00Z")) },
+        });
+        Assert.Equal(["in-a-story", "original"], (await List()).Days.Single().Items.Where(i => i.IsRead).Select(i => i.Title).Order());
+    }
+
     private Task Add(string title, string published) => new ItemLog(_app.Store).AppendAsync(
         [new Item(title, "c", title, "https://example.com/" + title, "", At(published), At(published))], At(published));
 
@@ -51,7 +67,7 @@ public sealed class ItemListTests : IDisposable
 
     private sealed record ListResponse(List<Day> Days, List<LeftOutItem> LeftOut);
     private sealed record Day(string Date, List<ListedItem> Items);
-    private sealed record ListedItem(string Title, string? Link, string Source, DateTimeOffset Published);
+    private sealed record ListedItem(string Title, string? Link, string Source, DateTimeOffset Published, bool IsRead);
 
     public void Dispose() => _app.Dispose();
 

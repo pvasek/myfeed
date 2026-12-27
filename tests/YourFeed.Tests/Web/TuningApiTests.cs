@@ -65,13 +65,25 @@ public sealed class TuningApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Dead_sources_can_be_removed_from_the_page_and_brought_back()
+    {
+        await Sources();
+        Assert.Equal(HttpStatusCode.OK, await Send("POST", "/api/sources/remove-dead"));
+        var page = await Get("/api/sources");
+        Assert.Equal(("Removed", 0), (page.GetProperty("canUndo").GetString(), page.GetProperty("others").GetArrayLength()));
+        Assert.Equal(HttpStatusCode.OK, await Send("POST", "/api/sources/archive-dead/undo"));
+        page = await Get("/api/sources");
+        Assert.Equal((JsonValueKind.Null, 1), (page.GetProperty("canUndo").ValueKind, page.GetProperty("others").GetArrayLength()));
+    }
+
+    [Fact]
     public async Task Dead_sources_are_archived_restored_and_undone()
     {
         await Sources();
         Assert.Equal(1, JsonDocument.Parse(await (await Client().PostAsJsonAsync("/api/sources/archive-dead", new { })).Content.ReadAsStringAsync()).RootElement.GetProperty("archived").GetInt32());
-        Assert.True((await Get("/api/sources")).GetProperty("canUndoArchive").GetBoolean());
+        Assert.Equal("Archived", (await Get("/api/sources")).GetProperty("canUndo").GetString());
         Assert.Equal(HttpStatusCode.OK, await Send("POST", "/api/sources/archive-dead/undo"));
-        Assert.False((await Get("/api/sources")).GetProperty("canUndoArchive").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await Get("/api/sources")).GetProperty("canUndo").ValueKind);
         Assert.Equal(HttpStatusCode.NoContent, await Send("POST", "/api/sources/channels/a/archive"));
         Assert.Equal(HttpStatusCode.NoContent, await Send("POST", "/api/sources/channels/a/restore"));
         Assert.Equal(HttpStatusCode.NotFound, await Send("POST", "/api/sources/channels/a/restore"));
@@ -98,6 +110,10 @@ public sealed class TuningApiTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, await Send("PUT", "/api/tuning/per-person", new { value = 3 }));
         Assert.Equal(HttpStatusCode.BadRequest, await Send("PUT", "/api/tuning/how-much", new { value = "Lots" }));
         Assert.Equal(HttpStatusCode.BadRequest, await Send("PUT", "/api/tuning/per-person", new { value = 0 }));
+        Assert.Equal(6, (await Get("/api/tuning")).GetProperty("editionHour").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, await Send("PUT", "/api/tuning/edition-hour", new { value = 18 }));
+        foreach (var wrong in new[] { -1, 24, 6.5m }) Assert.Equal(HttpStatusCode.BadRequest, await Send("PUT", "/api/tuning/edition-hour", new { value = wrong }));
+        Assert.Equal(18, (await Get("/api/tuning")).GetProperty("editionHour").GetInt32());
         var page = await Get("/api/tuning");
         Assert.Equal(("Less", 3), (page.GetProperty("howMuch").GetString(), page.GetProperty("perPerson").GetInt32()));
     }
@@ -141,6 +157,7 @@ public sealed class TuningApiTests : IDisposable
     [InlineData("PUT", "/api/feedback/s")]
     [InlineData("PUT", "/api/sources/people/p/weight")]
     [InlineData("POST", "/api/sources/archive-dead")]
+    [InlineData("POST", "/api/sources/remove-dead")]
     [InlineData("POST", "/api/tuning/topics")]
     [InlineData("PUT", "/api/tuning/limit")]
     public async Task Every_change_needs_the_apps_own_origin(string method, string path) =>

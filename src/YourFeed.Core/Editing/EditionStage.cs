@@ -7,10 +7,9 @@ using YourFeed.Storage;
 
 namespace YourFeed.Core.Editing;
 
-/// <summary>Builds an edition when a slot has passed and something is waiting.</summary>
+/// <summary>Builds the day's edition once its time has passed and something is waiting. Once a day, so that everything about the same thing is seen, and paid for, together.</summary>
 public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeProvider clock, LocalTime local)
 {
-    public static readonly IReadOnlyList<TimeOnly> Slots = [new(6, 0), new(12, 0), new(18, 0)];
     private static readonly TimeSpan Running = TimeSpan.FromHours(72);
     private static readonly TimeSpan Remember = TimeSpan.FromDays(60);
     private const int DaysBack = 14;
@@ -42,9 +41,11 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         if ((await store.ReadAsync<EditionDraft>(Documents.Draft, ct))?.Value is { Applied: false } unfinished) await ApplyAsync(unfinished, ct);
 
         var now = clock.GetUtcNow();
-        var slot = LatestSlot(now);
+        var preferences = (await store.ReadAsync<Preferences>(Documents.Preferences, ct))?.Value ?? new Preferences();
+        var slot = LatestSlot(now, preferences.EditionHour);
         var name = Documents.Edition(slot);
-        if ((await store.ListAsync(name, ct)).Count > 0) return;
+        // Also a later one: after a change to an earlier hour, today's edition may be out already.
+        if ((await store.ListAsync(Documents.EditionsFolder, ct)).Any(e => Documents.EditionSlot(e) >= slot)) return;
 
         var placed = (await store.ReadAsync<PlacedItems>(Documents.Placed, ct))?.Value ?? PlacedItems.Empty;
         var links = (await store.ReadAsync<LinkIndex>(Documents.Links, ct))?.Value ?? LinkIndex.Empty;
@@ -75,7 +76,7 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
             // The same article from another feed is no news.
             if (story is not null && j.All.All(i => story.Sources.Any(s => KeyOf(s) == KeyOf(i))))
             {
-                foreach (var item in j.All) repeats[item.Id] = new PlacedItems.Place(story.Id, now);
+                foreach (var item in j.All) repeats[item.Id] = new PlacedItems.Place(story.Id, now) { Since = story.Updated };
                 continue;
             }
             candidates.Add(new Candidate(j, [.. j.All.Select(i => verdicts[i.Id])], outlets)
@@ -92,7 +93,6 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
             return;
         }
 
-        var preferences = (await store.ReadAsync<Preferences>(Documents.Preferences, ct))?.Value ?? new Preferences();
         var groups = await GroupAsync(candidates, await RunningAsync(now, ct), ct);
         bool IsExempt(Item i) => verdicts[i.Id].NeedsAction || wanted.ContainsKey(i.Id);
         var over = new List<LeftOutItem>();
@@ -266,9 +266,9 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         await store.UpdateAsync<EditionDraft>(Documents.Draft, _ => draft with { Applied = true }, ct);
     }
 
-    private DateTimeOffset LatestSlot(DateTimeOffset now)
+    private DateTimeOffset LatestSlot(DateTimeOffset now, int hour)
     {
         var today = local.DayOf(now);
-        return new[] { today.AddDays(-1), today }.SelectMany(day => Slots.Select(slot => local.At(day, slot))).Where(s => s <= now).Max();
+        return new[] { today.AddDays(-1), today }.Select(day => local.At(day, new TimeOnly(hour, 0))).Where(s => s <= now).Max();
     }
 }

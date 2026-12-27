@@ -1,9 +1,8 @@
-using Azure.Identity;
 using Microsoft.Extensions.Configuration;
 using YourFeed.Channels.Fetching;
-using YourFeed.Channels.Social;
 using YourFeed.Claude;
 using YourFeed.Core;
+using YourFeed.Core.Access;
 using YourFeed.Storage;
 
 namespace YourFeed.Collector;
@@ -25,12 +24,10 @@ public static class CollectorProgram
 
     private static async Task<int> RunAsync(string[] args)
     {
-        var builder = new ConfigurationBuilder().AddUserSecrets(typeof(CollectorProgram).Assembly, optional: true).AddEnvironmentVariables();
-        if (builder.Build()["KeyVault"] is { Length: > 0 } vault) builder.AddAzureKeyVault(new Uri(vault), new DefaultAzureCredential());
-        var configuration = builder.Build();
-
+        var configuration = new ConfigurationBuilder().AddUserSecrets(typeof(CollectorProgram).Assembly, optional: true).AddEnvironmentVariables().Build();
+        var (all, secrets, clock) = (DocumentStores.Open(configuration), SecretStores.Open(configuration), TimeProvider.System);
         using var web = new SafeFetcher();
-        var claude = ClaudeApi.Open(configuration);
-        return await new Commands(DocumentStores.Open(configuration), web, claude, TimeProvider.System, new LocalTime(configuration["TimeZone"]), Console.Out, Console.In, XReader.TokenOf(configuration["X:BearerToken"])).RunAsync(args);
+        return await new EveryonesCommands(all, secrets, new AccessDesk(all, secrets, clock, configuration["Auth:AdminEmail"]), web, new ClaudeKeys(), clock,
+            new LocalTime(configuration["TimeZone"]), Console.Out, Console.In).RunAsync(args);
     }
 }

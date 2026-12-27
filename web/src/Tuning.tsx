@@ -6,7 +6,7 @@ import { WeightButtons, type Weight } from './WeightButtons';
 export type Topic = { id: string; name: string; weight: Weight };
 export type Learned = { id: string; text: string; isMine: boolean };
 export type Step = { step: string; model: string; costs: { model: string; perMonth: number | null }[] };
-export type TuningData = { topics: Topic[]; howMuch: string; perPerson: number; learned: Learned[]; limit: number; steps: Step[] };
+export type TuningData = { topics: Topic[]; editionHour: number; howMuch: string; perPerson: number; learned: Learned[]; limit: number; steps: Step[] };
 type Change = (work: () => Promise<unknown>) => Promise<void>;
 
 /** A text that turns into a box, and is sent with Enter. */
@@ -59,6 +59,24 @@ export function NumberBox({ label, value, onDone }: { label: string; value: numb
   );
 }
 
+export const hourName = (hour: number) => `${hour}:00`;
+
+export function DailyEdition({ hour, change }: { hour: number; change: Change }) {
+  return (
+    <section aria-label="Daily edition" className="panel">
+      <h2>Daily edition</h2>
+      <div className="models">
+        <label>Comes out from
+          <select className="field" value={hour} onChange={(e) => change(() => send('PUT', '/api/tuning/edition-hour', { value: Number(e.target.value) }))}>
+            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourName(h)}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="hint">Once a day, everything new is put together into stories, so that all posts about the same thing become one article. It is built when your sources are next read after this time, which can take up to two hours. Until then, new posts are under “Everything collected”.</p>
+    </section>
+  );
+}
+
 export function Length({ howMuch, perPerson, change }: { howMuch: string; perPerson: number; change: Change }) {
   return (
     <section aria-label="Length" className="panel">
@@ -105,11 +123,9 @@ export const stepNames: Record<string, string> = {
 };
 const modelNames: Record<string, string> = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-opus-5-5': 'Opus 5.5' };
 
-export function ClaudeSettings({ limit, steps, change }: { limit: number; steps: Step[]; change: Change }) {
+export function Models({ steps, change }: { steps: Step[]; change: Change }) {
   return (
-    <section aria-label="Claude" className="panel">
-      <h2>Claude</h2>
-      <NumberBox label="Monthly limit in dollars" value={limit} onDone={(value) => change(() => send('PUT', '/api/tuning/limit', { value }))} />
+    <>
       <div className="models">
         {steps.map((s) => (
           <label key={s.step}>{stepNames[s.step] ?? s.step}
@@ -120,6 +136,6 @@ export function ClaudeSettings({ limit, steps, change }: { limit: number; steps:
         ))}
       </div>
       <p className="hint">Expected costs go by what each step used in the last 30 days.</p>
-    </section>
+    </>
   );
 }

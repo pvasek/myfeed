@@ -29,9 +29,6 @@ public sealed class XReader(IWebFetcher web, IDocumentStore store, TimeProvider 
 
     public ChannelKind Kind => ChannelKind.X;
 
-    /// <summary>Nothing for an empty setting, or the placeholder.</summary>
-    public static string? TokenOf(string? setting) => setting?.Trim() is { Length: > 0 } t && !t.StartsWith('<') ? t : null;
-
     /// <summary>Nothing without a token.</summary>
     public static async Task<IReadOnlyList<Channel>> ChannelsAsync(IDocumentStore store, string? token, CancellationToken ct = default)
     {
@@ -103,7 +100,7 @@ public sealed class XReader(IWebFetcher web, IDocumentStore store, TimeProvider 
             // The same for everyone, so nobody else is asked for in this run.
             throw _refused = new FetchException(e.Status switch
             {
-                401 => "X refused the token. Set a new one as X:BearerToken.",
+                401 => "X refused your token. Save a new one in Settings.",
                 402 => "X asks for more credit, or its spending limit is reached.",
                 _ => "X asked for fewer requests.",
             }, e) { Status = e.Status, RetryAfter = e.RetryAfter };

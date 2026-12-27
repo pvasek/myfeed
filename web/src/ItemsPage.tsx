@@ -1,11 +1,12 @@
 import { useApi } from './api';
+import { Original, useOpened } from './opened';
 import { dayName, dollars, moment, plural, time } from './text';
 import { stepNames } from './Tuning';
 import type { Spending } from './types';
 
 type Failing = { title: string; address: string; reason: string; failures: number; lastSuccess: string | null };
 type Status = { lastRun: { finished: string; newItems: number; channels: number; failed: number } | null; failing: Failing[] };
-type Item = { id: string; title: string; link: string | null; excerpt: string; source: string; published: string };
+type Item = { id: string; title: string; link: string | null; excerpt: string; source: string; published: string; isRead: boolean };
 type LeftOut = Item & { reason: string };
 type Day = { date: string; items: Item[] };
 
@@ -16,6 +17,7 @@ export function ItemsPage() {
   const items = useApi<{ days: Day[]; leftOut: LeftOut[] }>('/api/items');
   const spending = useApi<Spending>('/api/spending');
   const error = status.error ?? items.error;
+  const { isItemRead } = useOpened();
 
   return (
     <main className="front">
@@ -38,9 +40,9 @@ export function ItemsPage() {
             <h2>{dayName(day.date)}</h2>
             <ul className="items">
               {day.items.map((item) => (
-                <li key={item.id}>
-                  {item.link ? <a href={item.link} target="_blank" rel="noreferrer">{item.title}</a> : <span>{item.title}</span>}
-                  <small className="meta">{item.source} · {time(item.published)}</small>
+                <li key={item.id} className={isItemRead(item) ? 'read' : undefined}>
+                  {item.link ? <Original id={item.id} href={item.link}>{item.title}</Original> : <span>{item.title}</span>}
+                  <small className="meta">{item.source} · {time(item.published)}{isItemRead(item) && ' · Read'}</small>
                 </li>
               ))}
             </ul>
@@ -52,9 +54,9 @@ export function ItemsPage() {
               <summary>{plural(items.data.leftOut.length, 'item')} left out</summary>
               <ul className="items">
                 {items.data.leftOut.map((item) => (
-                  <li key={item.id}>
-                    {item.link ? <a href={item.link} target="_blank" rel="noreferrer">{item.title}</a> : <span>{item.title}</span>}
-                    <small className="meta">{item.source} · {item.reason}</small>
+                  <li key={item.id} className={isItemRead(item) ? 'read' : undefined}>
+                    {item.link ? <Original id={item.id} href={item.link}>{item.title}</Original> : <span>{item.title}</span>}
+                    <small className="meta">{item.source} · {item.reason}{isItemRead(item) && ' · Read'}</small>
                   </li>
                 ))}
               </ul>

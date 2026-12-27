@@ -276,7 +276,7 @@ public sealed class PreferencesTests : IDisposable
     {
         _world.Clock.Advance(TimeSpan.FromHours(3));
         await Kept("start", link: "https://x.example/running"); await Build();
-        _world.Clock.Advance(TimeSpan.FromHours(6));
+        _world.Clock.Advance(TimeSpan.FromDays(1));
         await _desk.SetHowMuchAsync(HowMuch.Less);
         for (var i = 0; i < 20; i++) await Kept($"i{i}", minutesAgo: i);
         await Kept("more", link: "https://x.example/running", minutesAgo: 900);
@@ -306,10 +306,12 @@ public sealed class PreferencesTests : IDisposable
         await _desk.SetPerPersonAsync(2);
         _world.Clock.Advance(TimeSpan.FromHours(3)); // 07:00
         await Kept("a", "blog"); Assert.Equal("a", Shape(await Build()));
+        await _desk.SetEditionHourAsync(12);
         _world.Clock.Advance(TimeSpan.FromHours(6)); // 13:00
         await Kept("b", "blog"); await Kept("c", "blog", minutesAgo: 5);
         var noon = await Build();
         Assert.Equal(("b", "c"), (Shape(noon), Out(noon)));
+        await _desk.SetEditionHourAsync(6);
         _world.Clock.Advance(TimeSpan.FromHours(18)); // 07:00 the next day
         await Kept("d", "blog"); await Kept("e", "blog", minutesAgo: 5);
         Assert.Equal("d e", Shape(await Build()));

@@ -42,7 +42,11 @@ public sealed record LeftOutItem(string ItemId, string Title, string? Link, stri
 /// <summary>Where items went: to a story, or nowhere when they were left out.</summary>
 public sealed record PlacedItems(IReadOnlyDictionary<string, PlacedItems.Place> Items)
 {
-    public sealed record Place(string? StoryId, DateTimeOffset At);
+    public sealed record Place(string? StoryId, DateTimeOffset At)
+    {
+        /// <summary>For an item that only repeats a source: the version of the story that already had it.</summary>
+        public DateTimeOffset? Since { get; init; }
+    }
 
     public static readonly PlacedItems Empty = new(new Dictionary<string, Place>());
 }

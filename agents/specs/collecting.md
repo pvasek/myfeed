@@ -1,6 +1,6 @@
 # Collecting
 
-The collector program runs a command to completion. `run` collects from every channel once.
+The collector program runs a command to completion. `run` collects from every channel once, for everyone with access, one person after the other, each with their own sources and keys. If it fails for one, it goes on with the others and ends with an error code. Its output names nobody.
 
 ## Safe fetch
 Every request to a source goes through one module.
@@ -24,7 +24,7 @@ Every request to a source goes through one module.
 - Order of writes: items, seen list, health with validators, run summary. A crash repeats work and never loses any; readers drop repeated items by ID.
 - A channel that asked to be left alone is skipped until then, at most seven days. A failure to read affects only that channel; a failure to store ends the run.
 - Items are logged by day of collection (UTC). The list in the app groups them by day of publication in the configured time zone.
-- **One run at a time.** A run takes a 60-second lease and renews it every 20 seconds. A run that can't take it exits without doing anything. A run that loses it is stopped.
+- **One run at a time** for each person. A run takes a 60-second lease and renews it every 20 seconds. A run that can't take it exits without doing anything. A run that loses it is stopped.
 
 ## Import
 `import <folder>` reads `subscriptions.opml` from the seed folder, which is outside the repository. Feeds become channels with their title and folder labels. Addresses that differ only in scheme, `www`, default port, fragment or trailing slash are the same channel. Repeating the import adds nothing; a damaged file changes nothing; entries that aren't web addresses are skipped and counted.

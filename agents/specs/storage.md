@@ -8,6 +8,8 @@ Everything is a JSON document or an append-only JSON-lines log, addressed by nam
 - **Logs** are only appended to. Every record has an ID; a repeated ID is one record, with the latest content in the first place. A line cut off by a crash is ignored and never affects the next record.
 - **Listing** returns names by prefix in name order.
 
+**Parts:** a part of the store, named by a folder, looks like a whole store and can't reach anything outside. Everyone's feed is such a part ([Settings](settings.md)). Names in the specs are relative to it, except `access/approved.json`.
+
 On the laptop documents are files in a folder (`Storage:Folder`), safe across processes on one machine.
 
 In Azure (`Storage:Blob`, a container address) documents are block blobs and logs append blobs, reached with the managed identity. Both implementations pass the same tests. Blob versioning keeps replaced documents for 14 days; it does not cover appends.

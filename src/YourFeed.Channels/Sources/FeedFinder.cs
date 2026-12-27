@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using YourFeed.Core;
 using YourFeed.Core.Collecting;
@@ -12,7 +13,7 @@ public sealed record Preview(IReadOnlyList<FoundFeed> Feeds);
 public sealed record FoundFeed(string Address, string Title, IReadOnlyList<Entry> Latest, bool IsFollowed);
 
 /// <summary>Finds the feeds behind an address a person typed.</summary>
-public sealed class FeedFinder(IWebFetcher web, IDocumentStore store)
+public sealed partial class FeedFinder(IWebFetcher web, IDocumentStore store)
 {
     private const int Shown = 5;
     private static readonly string[] UsualPlaces = ["/feed", "/rss.xml", "/feed.xml", "/atom.xml", "/index.xml"];
@@ -30,6 +31,9 @@ public sealed class FeedFinder(IWebFetcher web, IDocumentStore store)
         if (feeds.Count == 0) feeds = await ReadableAsync(UsualPlaces.Select(p => new Uri(response.Address, p)), 1, ct);
         return new Preview(feeds);
     }
+
+    /// <summary>Whether a feed is what someone writes, rather than comments, jobs or events.</summary>
+    public static bool IsWriting(string address) => !NotWriting().IsMatch(new Uri(address).AbsolutePath);
 
     /// <summary>The web address behind what was typed, with or without its scheme.</summary>
     public static Uri? AddressOf(string typed)
@@ -67,4 +71,7 @@ public sealed class FeedFinder(IWebFetcher web, IDocumentStore store)
         return new FoundFeed(address.AbsoluteUri, feed.Title == "" ? address.Host : feed.Title, [.. feed.Entries.Take(Shown)],
             channels.Find(ChannelKind.Feed, address.AbsoluteUri)?.State == ChannelState.Active);
     }
+
+    [GeneratedRegex(@"/(comments|jobs|careers|events)(/|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex NotWriting();
 }

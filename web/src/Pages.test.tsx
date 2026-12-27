@@ -6,7 +6,7 @@ import { explainer, front, open, story, tile } from './testing';
 beforeEach(() => sessionStorage.clear());
 
 const source = (n: number, more: object = {}) =>
-  ({ outlet: `Outlet ${n}`, title: `Source ${n}`, link: `https://example.com/${n}`, excerpt: `Excerpt ${n}`, published: '2026-11-27T10:00:00Z', isPost: false, isNew: false, ...more });
+  ({ itemId: `i${n}`, isRead: false, outlet: `Outlet ${n}`, title: `Source ${n}`, link: `https://example.com/${n}`, excerpt: `Excerpt ${n}`, published: '2026-11-27T10:00:00Z', isPost: false, isNew: false, ...more });
 
 const lines = (...parts: object[]) => new Response(parts.map((p) => JSON.stringify(p) + '\n').join(''));
 
@@ -41,6 +41,17 @@ describe('story page', () => {
   test('says when only excerpts were available', async () => {
     open('/story/a', { '/api/stories/a': story('a', { fromExcerpts: true }) });
     expect(await screen.findByText(/only excerpts/i)).toBeTruthy();
+  });
+
+  test('the originals that were opened are marked among the sources', async () => {
+    const { server } = open('/story/a', {
+      '/api/stories/a': story('a', { sources: [source(1), source(2, { isRead: true }), source(3)], explainer: explainer({ sections: [{ title: 'What happened', paragraphs: ['It got faster [3].'], points: [], code: '' }] }) }),
+      'POST /api/items/i3/open': { storyId: null }, '/api/front': front([]),
+    });
+    const read = () => within(screen.getByRole('complementary', { name: 'Sources' })).getAllByRole('listitem').map((i) => i.textContent!.includes('· Read'));
+    await userEvent.click(await screen.findByRole('link', { name: 'Source 3: Outlet 3' }));
+    await waitFor(() => expect(read()).toEqual([false, true, true]));
+    expect(server.sentTo('/api/items/i3/open').length).toBe(1);
   });
 
   test('without a summary it shows the excerpt of the first source', async () => {
@@ -214,6 +225,42 @@ describe('past days', () => {
     const items = within(screen.getByRole('region', { name: /Everything/ })).getAllByRole('listitem');
     expect(within(items[0]!).getByRole('link', { name: 'Now part of: Story old' }).getAttribute('href')).toBe('/story/old');
     expect(within(items[1]!).queryByRole('link', { name: /Now part of/ })).toBeNull();
+  });
+
+  const readItems = () => within(screen.getByRole('region', { name: /Everything/ })).getAllByRole('listitem').filter((i) => i.textContent!.includes('· Read')).map((i) => i.querySelector('a')!.textContent);
+
+  test('what was read, also as part of a story, is marked', async () => {
+    open('/day/2026-11-26', { '/api/days/2026-11-26': { ...day, items: [{ ...day.items[0], isRead: true }, day.items[1]] }, '/api/front': front([]) });
+    await screen.findByRole('heading', { level: 1 });
+    expect(readItems()).toEqual(['In a story']);
+  });
+
+  test.each([['a click', '[MouseLeft]'], ['the middle button', '[MouseMiddle]']])('opening an original with %s marks it', async (_, button) => {
+    const { server } = open('/day/2026-11-26', { '/api/days/2026-11-26': day, '/api/front': front([]), 'POST /api/items/i2/open': { storyId: null } });
+    await userEvent.pointer({ keys: button, target: await screen.findByRole('link', { name: 'On its own' }) });
+    await waitFor(() => expect(readItems()).toEqual(['On its own']));
+    expect(server.sentTo('/api/items/i2/open').length).toBe(1);
+    expect(screen.queryByText('Read')).toBeNull(); // no story is
+  });
+
+  test('the last original of a story marks the story too', async () => {
+    open('/day/2026-11-26', { '/api/days/2026-11-26': day, '/api/front': front([]), 'POST /api/items/i1/open': { storyId: 'old' } });
+    await userEvent.click(await screen.findByRole('link', { name: 'In a story' }));
+    expect(await screen.findByText('Read')).toBeTruthy();
+    expect(readItems()).toEqual(['In a story']);
+  });
+
+  test('going to a story’s original from its tile marks its item', async () => {
+    open('/day/2026-11-26', { '/api/days/2026-11-26': day, '/api/front': front([]) });
+    await userEvent.click(await screen.findByRole('link', { name: 'Example ↗' }));
+    await waitFor(() => expect(readItems()).toEqual(['In a story']));
+  });
+
+  test('what could not be recorded is not marked', async () => {
+    const { server } = open('/day/2026-11-26', { '/api/days/2026-11-26': day, '/api/front': front([]), 'POST /api/items/i2/open': new Response('', { status: 500 }) });
+    await userEvent.click(await screen.findByRole('link', { name: 'On its own' }));
+    await waitFor(() => expect(server.sentTo('/api/items/i2/open').length).toBe(1));
+    expect(readItems()).toEqual([]);
   });
 
   test('looking at a day is not a visit', async () => {

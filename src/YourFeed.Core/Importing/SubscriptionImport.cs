@@ -13,7 +13,9 @@ public sealed class SubscriptionImport(IDocumentStore store)
         using var reader = XmlReader.Create(new StringReader(opml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
         var found = new OrderedDictionary<string, Channel>();
         var skipped = 0;
-        foreach (var outline in XDocument.Load(reader).Descendants("outline").Where(o => o.Attribute("xmlUrl") is not null))
+        var document = XDocument.Load(reader);
+        if (document.Root?.Name != "opml") throw new XmlException("This is not OPML.");
+        foreach (var outline in document.Descendants("outline").Where(o => o.Attribute("xmlUrl") is not null))
         {
             var address = PlainText.WebLink((string?)outline.Attribute("xmlUrl"));
             if (address is null)

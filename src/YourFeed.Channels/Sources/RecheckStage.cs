@@ -7,33 +7,35 @@ using YourFeed.Storage;
 namespace YourFeed.Channels.Sources;
 
 /// <summary>
-/// Once a month, looks again for people who aren't covered, and at channels that had gone silent. The work is spread over
-/// the runs of a month, and doesn't ask Claude, which would cost more than it brings.
+/// Puts accounts aside that no longer work. Once a month, looks again for people who aren't covered, and brings back what had
+/// been put aside and posts again. The work is spread over the runs of a month, and doesn't ask Claude, which would cost more
+/// than it brings.
 /// </summary>
-public sealed class RecheckStage(IWebFetcher web, IDocumentStore store, Resolver resolver, SuggestionDesk desk, TimeProvider clock)
+public sealed class RecheckStage(IWebFetcher web, IDocumentStore store, Resolver resolver, SuggestionDesk desk, TimeProvider clock, bool hasXToken)
 {
     private const int RunsInMonth = 30 * 12;
 
     public async Task RunAsync(CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        var page = await new SourcesDesk(store, clock).PageAsync(ct);
+        var sources = new SourcesDesk(store, clock);
+        await sources.PutAsideAsync(ct);
+        var page = await sources.PageAsync(ct);
         var looked = (await store.ReadAsync<LookedAt>(Documents.Rechecks, ct))?.Value ?? LookedAt.Empty;
 
         var people = page.People.Where(p => !p.IsCovered && p.Person.XHandle is not null).Select(p => p.Person).ToList();
         foreach (var person in looked.Due(people, p => p.Id, now).Take(Share(people.Count)).ToList())
         {
-            await desk.AddAsync(await resolver.ResolveAsync(person.XHandle!, askClaude: false, ct: ct), ct);
+            await desk.TakeAsync(await resolver.ResolveAsync(person.XHandle!, askClaude: false, ct: ct), hasXToken, ct);
             await LookedAt.MarkAsync(store, Documents.Rechecks, person.Id, now, ct);
         }
 
-        var handles = page.People.ToDictionary(p => p.Person.Id, p => p.Person.XHandle ?? "");
-        var dormant = page.People.SelectMany(p => p.Channels).Concat(page.Others).Select(c => c.Channel).Where(c => c.State == ChannelState.Dormant).ToList();
+        var removed = ((await store.ReadAsync<PeopleList>(Documents.People, ct))?.Value ?? PeopleList.Empty).People.Where(p => p.IsRemoved).Select(p => p.Id).ToHashSet();
+        var dormant = ((await store.ReadAsync<ChannelList>(Documents.Channels, ct))?.Value ?? ChannelList.Empty).Channels
+            .Where(c => c.State == ChannelState.Dormant && !removed.Contains(c.PersonId ?? "")).ToList();
         foreach (var channel in looked.Due(dormant, c => c.Id, now).Take(Share(dormant.Count)).ToList())
         {
-            if (await LastPostAsync(channel, ct) is { } last && last > now.AddDays(-30))
-                await desk.AddAsync([new Suggestion(Suggestion.IdFor(channel.PersonId ?? "", channel.Id), handles.GetValueOrDefault(channel.PersonId ?? "", ""), channel.Kind,
-                    channel.Address, channel.Title, "It had been silent and is posting again.", true) { LastPost = last, IsActive = true, IsMirror = channel.IsMirror }], ct);
+            if (Coverage.Works(channel.Kind, await LastPostAsync(channel, ct), now)) await sources.BringBackAsync([channel.Id], ct);
             await LookedAt.MarkAsync(store, Documents.Rechecks, channel.Id, now, ct);
         }
     }

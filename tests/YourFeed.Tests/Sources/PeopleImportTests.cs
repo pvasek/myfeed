@@ -63,7 +63,6 @@ public sealed class PeopleImportTests : IDisposable
     {
         await Import("alone,,,,,,,1.0,2026-11-25\ncovered,\"c.example (1 posts/30d, last 2026-11-20)\",,,,bluesky,,,\ndormant,\"d.example (0 posts/30d, last 2023-01-01)\",,,,,,,\n");
         var page = await Page();
-        Assert.Equal((1, 2), (page.Covered, page.NotCovered));
         Assert.Equal(["alone", "dormant"], page.People.Where(p => !p.IsCovered).Select(p => p.Person.Name));
     }
 

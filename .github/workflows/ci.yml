@@ -21,3 +21,8 @@ jobs:
       - run: npm run build
         working-directory: web
       - run: dotnet test
+      - name: The template of the "Deploy to Azure" button is up to date
+        run: |
+          az bicep install --version v0.49.2
+          az bicep build -f infra/main.bicep --outfile "$RUNNER_TEMP/azuredeploy.json"
+          diff "$RUNNER_TEMP/azuredeploy.json" infra/azuredeploy.json

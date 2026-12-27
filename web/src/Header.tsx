@@ -53,7 +53,9 @@ function Account({ me }: { me?: Me }) {
       </button>
       {isOpen && me && (
         <div role="menu" aria-label="Account" className="menu">
-          {me.email && <p>{me.email}</p>}
+          <p>{me.email}</p>
+          <Link href="/settings" role="menuitem" onClick={() => setOpen(false)}>Settings</Link>
+          <Link href="/usage" role="menuitem" onClick={() => setOpen(false)}>Usage</Link>
           {me.isAdministrator && <Link href="/access" role="menuitem" onClick={() => setOpen(false)}>Who has access</Link>}
           {me.isSignedIn ? <a href="/.auth/logout" role="menuitem">Sign out</a> : <p>Sign-in is off on this computer.</p>}
         </div>

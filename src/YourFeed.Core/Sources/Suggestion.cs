@@ -10,9 +10,6 @@ public sealed record Suggestion(string Id, string Handle, ChannelKind Kind, stri
     /// <summary>The channel whose address this would become.</summary>
     public string? Replaces { get; init; }
 
-    /// <summary>A post in the 30 days before it was found.</summary>
-    public bool IsActive { get; init; }
-
     public static string IdFor(string handle, string channelId) => Hash.Of("suggestion", handle.ToLowerInvariant(), channelId);
 }
 

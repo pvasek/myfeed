@@ -162,6 +162,20 @@ public sealed class HealthTests : IDisposable
     }
 
     [Fact]
+    public async Task The_same_ones_can_be_removed_instead_and_brought_back()
+    {
+        await Mixed();
+        await new SourcesDesk(_world.Store, _world.Clock).RemoveAsync("quiet");
+        Assert.Equal(2, await Archive.RemoveDeadAsync());
+        Assert.Equal(["broken", "quiet", "silent"], (await States()).Where(s => s.Value == ChannelState.Removed).Select(s => s.Key).Order());
+        Assert.Equal(ChannelState.Removed, await Archive.CanUndoAsync());
+
+        Assert.Equal(2, await Archive.UndoAsync());
+        Assert.Equal(["quiet"], (await States()).Where(s => s.Value == ChannelState.Removed).Select(s => s.Key));
+        Assert.Null(await Archive.CanUndoAsync());
+    }
+
+    [Fact]
     public async Task Undo_leaves_alone_what_was_changed_since()
     {
         await Mixed();
@@ -312,7 +326,7 @@ public sealed class HealthTests : IDisposable
 
     // ---- Monthly recheck
 
-    private RecheckStage Recheck => new(_web, _world.Store, new Resolver(_web, _world.Store, _world.Steps, _world.Clock, ["social.example"]), Suggestions, _world.Clock);
+    private RecheckStage Recheck => new(_web, _world.Store, new Resolver(_web, _world.Store, _world.Steps, ["social.example"]), Suggestions, _world.Clock, hasXToken: true);
 
     private Task People(params string[] handles) => _world.Store.UpdateAsync<PeopleList>(Documents.People, _ => new PeopleList([.. handles.Select(h => new Person(Person.IdFor(h), h, h))]));
 
@@ -380,9 +394,9 @@ public sealed class HealthTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-11-20T10:00:00Z", 1)]
-    [InlineData("2023-11-20T10:00:00Z", 0)]
-    public async Task A_dormant_channel_that_posts_again_is_offered(string lastPost, int offered)
+    [InlineData("2026-11-20T10:00:00Z", ChannelState.Active)]
+    [InlineData("2023-11-20T10:00:00Z", ChannelState.Dormant)]
+    public async Task An_account_that_had_been_put_aside_comes_back_by_itself_when_it_posts_again(string lastPost, ChannelState state)
     {
         await People("someone");
         var dormant = new Channel("d", ChannelKind.Bluesky, "https://bsky.app/profile/elsewhere.example", "Someone · Bluesky") { State = ChannelState.Dormant, PersonId = Person.IdFor("someone") };
@@ -390,12 +404,51 @@ public sealed class HealthTests : IDisposable
         BlueskyAccount("elsewhere.example", lastPost);
         await Recheck.RunAsync();
 
-        Assert.Equal(offered, (await Suggestions.WaitingAsync()).Count);
-        if (offered == 0) return;
-        var s = (await Suggestions.WaitingAsync()).Single();
-        Assert.Contains("posting again", s.Evidence);
-        await Suggestions.ConfirmAsync(s.Id);
-        Assert.Equal(ChannelState.Active, (await States())["d"]);
+        Assert.Equal(state, (await States())["d"]);
+        Assert.Empty(await Suggestions.WaitingAsync());
+    }
+
+    private Channel Account(string id, ChannelKind kind = ChannelKind.Bluesky) => new(id, kind, $"https://bsky.app/profile/{id}.example", id) { PersonId = Person.IdFor("someone") };
+
+    [Fact]
+    public async Task Accounts_that_no_longer_work_are_put_aside_and_feeds_are_not()
+    {
+        var now = _world.Clock.GetUtcNow();
+        ChannelHealth Read(int daysAgo) => new() { LastSuccess = now, NewestEntry = now.AddDays(-daysAgo) };
+        await People("someone");
+        await Channels(Account("posts"), Account("slow"), Account("silent"), Account("empty"), Account("failing"), Account("unread"), Account("toot", ChannelKind.Mastodon), Feed("feed", person: Person.IdFor("someone")));
+        await Health(("posts", Read(1)), ("slow", Read(59)), ("silent", Read(61)), ("empty", new() { LastSuccess = now }), ("failing", Read(2) with { Failures = 5 }), ("toot", Read(100)), ("feed", Read(900)));
+
+        await Recheck.RunAsync();
+
+        Assert.Equal(["empty", "failing", "silent", "toot"], (await States()).Where(s => s.Value == ChannelState.Dormant).Select(s => s.Key).Order());
+        Assert.Equal(["feed", "posts", "slow", "unread"], (await new SourcesDesk(_world.Store, _world.Clock).PageAsync()).People.Single().Channels.Select(c => c.Channel.Id).Order());
+    }
+
+    [Fact]
+    public async Task Someone_who_is_removed_is_read_nowhere_and_comes_back_with_their_places()
+    {
+        var (sources, x, someone) = (new SourcesDesk(_world.Store, _world.Clock), new XDesk(_world.Store, _world.Clock), Person.IdFor("someone"));
+        await x.AddAsync("@someone @other");
+        await Channels(Account("one"), Account("two"), Feed("feed", person: someone), Feed("mine"));
+        await sources.RemoveAsync("two");
+
+        Assert.True(await sources.RemovePersonAsync(someone));
+        Assert.False(await sources.RemovePersonAsync(someone));
+        Assert.Equal(["other"], (await x.GetAsync()).Handles);
+        var page = await sources.PageAsync();
+        Assert.Equal(("other", "mine"), (page.People.Single().Person.Name, page.Others.Single().Channel.Id));
+        Assert.DoesNotContain((await States()).Where(s => s.Key != "mine"), s => s.Value == ChannelState.Active);
+
+        // Nobody looks for them, and older items keep their name.
+        BlueskyAccount("one.example", "2026-11-20T10:00:00Z");
+        await Recheck.RunAsync();
+        Assert.Equal(ChannelState.Dormant, (await States())["one"]);
+        Assert.Equal("someone", (await ChannelDirectory.LoadAsync(_world.Store)).PersonNameOf("one"));
+
+        await x.AddAsync("@SomeOne");
+        Assert.Equal((ChannelState.Active, ChannelState.Removed, ChannelState.Active), ((await States())["one"], (await States())["two"], (await States())["feed"]));
+        Assert.Equal(2, (await sources.PageAsync()).People.Count);
     }
 
     // ---- Spending settings

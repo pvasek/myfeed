@@ -5,7 +5,10 @@ namespace YourFeed.Core;
 [JsonConverter(typeof(JsonStringEnumConverter<ChannelKind>))]
 public enum ChannelKind { Feed, Bluesky, Mastodon, Site, Digest, Nitter, X }
 
-/// <summary>Active channels are read. The others stay known, so that their items keep their names.</summary>
+/// <summary>
+/// Active channels are read. The app puts one aside as dormant when it no longer works, looks at it once a month, and brings
+/// it back by itself. Archived and removed are the reader's own decisions. All stay known, so that their items keep their names.
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ChannelState>))]
 public enum ChannelState { Active, Dormant, Archived, Removed }
 

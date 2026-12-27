@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApi } from './api';
+import { Original, useOpened } from './opened';
 import { Link } from './router';
 import { dayName, isDay, time } from './text';
 import { lastOpened, Tile } from './Tile';
@@ -16,6 +17,7 @@ const Back = () => <Link href="/" className="btn">Back to since your last visit<
 function Day({ date }: { date: string }) {
   const { data: day, error } = useApi<DayData>(`/api/days/${date}`);
   const [last] = useState(lastOpened);
+  const { isItemRead } = useOpened();
   const titles = new Map(day?.tiles.map((t) => [t.storyId, t.title]));
   return (
     <main className="front">
@@ -28,9 +30,9 @@ function Day({ date }: { date: string }) {
           <h2>Everything of this day</h2>
           <ul className="items">
             {day.items.map((i) => (
-              <li key={i.id}>
-                {i.link ? <a href={i.link} target="_blank" rel="noreferrer">{i.title}</a> : <span>{i.title}</span>}
-                <small className="meta">{i.outlet} · {time(i.published)}</small>
+              <li key={i.id} className={isItemRead(i) ? 'read' : undefined}>
+                {i.link ? <Original id={i.id} href={i.link}>{i.title}</Original> : <span>{i.title}</span>}
+                <small className="meta">{i.outlet} · {time(i.published)}{isItemRead(i) && ' · Read'}</small>
                 {i.storyId && <Link href={`/story/${i.storyId}`} className="chip">Now part of: {titles.get(i.storyId) ?? 'a story'}</Link>}
               </li>
             ))}

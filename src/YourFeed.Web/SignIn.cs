@@ -7,26 +7,35 @@ using YourFeed.Core.Access;
 namespace YourFeed.Web;
 
 /// <summary>Who a request comes from.</summary>
-/// <param name="IsSignedIn">False on the laptop, where nobody signs in.</param>
-public sealed record Visitor(string? Email, bool IsAdministrator, bool IsSignedIn)
+/// <param name="IsSignedIn">False on the laptop when sign-in is skipped.</param>
+public sealed record Visitor(string Email, bool IsAdministrator, bool IsSignedIn)
 {
+    public string UserId { get; } = User.IdOf(Email);
+
     public static Visitor Of(HttpContext context) => context.Features.GetRequiredFeature<Visitor>();
 }
 
-/// <summary>Only the administrator and approved people get in. Container Apps signs people in before requests reach the app.</summary>
+/// <summary>
+/// Only the administrator and approved people get in. Container Apps, or <see cref="LocalSignIn"/> on the laptop, signs people in
+/// before requests get here.
+/// </summary>
 public sealed class SignIn(RequestDelegate next, AccessDesk access)
 {
     /// <summary>Adds sign-in, or the laptop bypass where that is safe.</summary>
     public static void Use(WebApplication app)
     {
-        if (!app.Configuration.GetValue<bool>("Auth:Bypass"))
+        var (isBypassed, isLocal) = (app.Configuration.GetValue<bool>("Auth:Bypass"), LocalSignIn.IsOn(app.Configuration));
+        if ((isBypassed || isLocal) && (!app.Environment.IsDevelopment() || !string.IsNullOrEmpty(app.Configuration["CONTAINER_APP_NAME"])))
+            throw new InvalidOperationException("Auth:Bypass and Auth:LocalGoogle are only for development on the laptop.");
+        if (isLocal) LocalSignIn.Use(app);
+        if (isLocal || !isBypassed)
         {
             app.UseMiddleware<SignIn>();
             return;
         }
-        if (!app.Environment.IsDevelopment() || !string.IsNullOrEmpty(app.Configuration["CONTAINER_APP_NAME"]))
-            throw new InvalidOperationException("Auth:Bypass is only for development on the laptop.");
-        var owner = new Visitor(app.Services.GetRequiredService<AccessDesk>().Administrator, IsAdministrator: true, IsSignedIn: false);
+        var administrator = app.Services.GetRequiredService<AccessDesk>().Administrator
+            ?? throw new InvalidOperationException("Set Auth:AdminEmail to one address. On the laptop, the administrator's feed is shown.");
+        var owner = new Visitor(administrator, IsAdministrator: true, IsSignedIn: false);
         app.Use((context, next) =>
         {
             context.Features.Set(owner);

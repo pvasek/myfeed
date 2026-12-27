@@ -38,7 +38,7 @@ export const front = (tiles: object[], more: object = {}) => ({
 export const story = (id: string, more: object = {}) => ({
   id, title: `Story ${id}`, subtitle: `Subtitle of ${id}`, topic: 'AI', developing: false, needsAction: false, image: null, updated: '2026-11-28T05:00:00Z',
   summary: 'The summary in a few sentences.', fromExcerpts: false, isSaved: false,
-  sources: [{ outlet: 'Example', title: 'The original', link: 'https://example.com/1', excerpt: 'An excerpt.', published: '2026-11-28T04:00:00Z', isPost: false, isNew: false }],
+  sources: [{ itemId: 'i1', outlet: 'Example', title: 'The original', link: 'https://example.com/1', excerpt: 'An excerpt.', published: '2026-11-28T04:00:00Z', isPost: false, isNew: false, isRead: false }],
   feedback: 0, why: { reason: '', weights: [] }, explainer: null, explainerIsDue: false,
   ...more,
 });
@@ -47,9 +47,12 @@ export const explainer = (more: object = {}) => ({
   of: 'x', sections: [{ title: 'What happened', paragraphs: ['It got faster.'], points: [], code: '' }], diagram: null, numbers: [], forYou: '', uncertain: '', inShort: 'It is faster.', ...more,
 });
 
-export const tuningBase = { topics: [], howMuch: 'Normal', perPerson: 5, learned: [], limit: 20, steps: [] };
+export const tuningBase = { topics: [], editionHour: 6, howMuch: 'Normal', perPerson: 5, learned: [], limit: 20, steps: [] };
+
+export const xBase = { people: 0, monthlyLimit: 20, perDay: 10, spent: 0, isLimitReached: false, hasToken: true, nitter: false };
 
 export const base = {
+  '/api/sources/x': xBase,
   '/api/tuning': tuningBase,
   '/api/status': { lastRun: { finished: '2026-11-28T05:00:00Z', newItems: 12, channels: 40, failed: 2 }, failing: [] },
   '/api/spending': { month: '2026-11', total: 1.5, limit: 20, limitReached: false, steps: [{ step: 'screen', calls: 30, cost: 1.5 }] },

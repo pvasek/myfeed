@@ -21,7 +21,7 @@ public static class ReadingApi
             return new
             {
                 Tiles = page.Tiles.Select(ViewOf), page.Newest, page.CanUndo, page.Saved,
-                LeftOut = page.LeftOut.Select(i => new { i.Item.ItemId, i.Item.Title, i.Item.Link, i.Item.Outlet, i.Item.Reason, i.Item.Category, i.IsKept }),
+                LeftOut = page.LeftOut.Select(i => new { i.Item.ItemId, i.Item.Title, i.Item.Link, i.Item.Outlet, i.Item.Reason, i.Item.Category, i.IsKept, i.IsRead }),
                 Days = page.Days.Select(d => new { Date = DateOf(d.Date), d.Stories }),
             };
         });
@@ -57,7 +57,7 @@ public static class ReadingApi
                 page.Story.Id, page.Story.Title, page.Story.Subtitle, page.Story.Topic, page.Story.Developing, page.Story.NeedsAction, page.Story.Image,
                 page.Story.Updated, Summary = page.Story.Summary?.Text, FromExcerpts = page.Story.Summary?.FromExcerpts ?? false, page.IsSaved, page.Feedback, page.Why,
                 Explainer = explainer, ExplainerIsDue = isDue,
-                Sources = page.Sources.Select(s => new { s.Source.Outlet, s.Source.Title, s.Source.Link, s.Source.Excerpt, s.Source.Published, s.Source.IsPost, s.IsNew }),
+                Sources = page.Sources.Select(s => new { s.Source.ItemId, s.Source.Outlet, s.Source.Title, s.Source.Link, s.Source.Excerpt, s.Source.Published, s.Source.IsPost, s.IsNew, s.IsRead }),
             });
         });
         app.MapPost("/api/stories/{id}/explainer", async (string id, ReadingDesk desk, ExplainerDesk explainers, CancellationToken ct) =>
@@ -71,6 +71,7 @@ public static class ReadingApi
             await desk.OpenedAsync(id, ct);
             return Results.NoContent();
         });
+        app.MapPost("/api/items/{id}/open", async (string id, ReadingDesk desk, CancellationToken ct) => new { StoryId = await desk.OpenedItemAsync(id, ct) });
         app.MapPost("/api/stories/{id}/ask", AskAsync);
 
         app.MapGet("/api/saved", async (ReadingDesk desk, CancellationToken ct) =>

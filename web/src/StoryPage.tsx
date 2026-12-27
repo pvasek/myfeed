@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { send, useApi, useChange } from './api';
 import { Summary } from './Explainer';
-import { useOpened } from './opened';
+import { Original, useOpened } from './opened';
 import { cameFrom, Link } from './router';
 import { dayName, dayOf, plural, shortDay } from './text';
 import { rememberOpened } from './Tile';
-import type { StoryData } from './types';
+import type { Source, StoryData } from './types';
 
 /** Leads to the list that the story was opened from. */
 function Back() {
@@ -17,7 +17,8 @@ function Back() {
 
 export function StoryPage({ id, onChange }: { id: string; onChange: () => void }) {
   const { data: story, error, missing } = useApi<StoryData>(`/api/stories/${id}`);
-  const { open } = useOpened();
+  const { open, isItemRead } = useOpened();
+  const isRead = (s: Source) => isItemRead({ id: s.itemId, isRead: s.isRead });
   const exists = story !== undefined;
   useEffect(() => {
     if (!exists) return;
@@ -52,11 +53,11 @@ export function StoryPage({ id, onChange }: { id: string; onChange: () => void }
           <span className="label">{plural(story.sources.length, 'source')}</span>
           <ol>
             {story.sources.map((s, i) => (
-              <li key={i}>
+              <li key={i} className={isRead(s) ? 'read' : undefined}>
                 <span className="n">{i + 1}</span>
                 <span className="what">
-                  <span className="meta">{s.outlet} · {shortDay(s.published)} {s.isNew && <span className="chip solid">New</span>}</span>
-                  {s.link ? <a href={s.link} target="_blank" rel="noreferrer">{s.title}</a> : <b>{s.title}</b>}
+                  <span className="meta">{s.outlet} · {shortDay(s.published)}{isRead(s) && ' · Read'} {s.isNew && <span className="chip solid">New</span>}</span>
+                  {s.link ? <Original id={s.itemId} href={s.link}>{s.title}</Original> : <b>{s.title}</b>}
                 </span>
               </li>
             ))}

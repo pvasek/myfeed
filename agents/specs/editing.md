@@ -21,8 +21,9 @@ Pure and without a model, over kept items.
 - Links are remembered for 60 days, so a later item knows the earlier one about the same page. Similar but different titles stay apart.
 
 ## Editions
-- A collector run builds an edition when a slot has passed (06:00, 12:00, 18:00 in the configured time zone), it has no edition yet, and at least one kept item of the last 14 days is waiting. Its name is the slot in UTC.
-- Waiting entries are joined, then Opus puts each into a running story (in an edition of the last 72 hours) or a new one, and orders the stories. At most 150 entries are shown to it, widest coverage and newest first.
+- **One edition a day.** Grouping and the full summaries cost the most, and what is about the same thing should be seen together. A collector run builds the edition once its hour has passed (06:00 in the configured time zone; everyone can choose another), there is none from that time or later, and at least one kept item of the last 14 days is waiting. Its name is that time in UTC. Sources are still read, and items screened, every two hours. After a change of the hour nothing is built for the past.
+- Waiting entries are joined, then Sonnet puts each into a running story (in an edition of the last 72 hours) or a new one, and orders the stories. At most 150 entries are shown to it, widest coverage and newest first.
+- A story is what belongs in one article: the same event, release or idea with all its sides, such as the announcement, how it works, problems and opinions. Sharing only a field or a company is not enough.
 - **Checked by code:** unknown and repeated items are dropped, an unknown story number means a new story, a running story appears once, running stories are never merged or split, texts are shortened, an empty title is replaced. An entry about the same page as an earlier item goes to that item's story, whatever the model says. Entries the model left out become stories of their own at the end.
 - After two unusable answers, or at the spending limit, the edition is built by rule: coverage by different channels, then newest.
 - The same article (same page and title) from several feeds is one source and counts once. When it comes again later from another feed, it is placed with its story and is no news.
@@ -34,4 +35,4 @@ Pure and without a model, over kept items.
 These are shown until a story has its full summary, which brings its own short version, and for stories too short for one. After an edition, Haiku writes one or two sentences, about 30 words, for every story of the last seven days that has none or has gained a source, from the sources' texts (at most 75,000 characters, shared equally). At most two sentences are kept. It records whether only excerpts were available. After a failure the old summary stays, or there is none, and the next run tries again.
 
 ## Replay
-`replay <from> <to> <folder>` rebuilds screening, editions and summaries of at most a month from stored items into an empty folder, slot by slot. It prints the expected cost and asks nothing without "yes". Real data is untouched, except that what it costs counts towards the month.
+`replay <from> <to> <folder>` rebuilds screening, editions and summaries of at most a month from stored items into an empty folder, day by day. It prints the expected cost and asks nothing without "yes". Real data is untouched, except that what it costs counts towards the month.
