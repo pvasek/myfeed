@@ -119,7 +119,9 @@ ul, ol { list-style: none; }
 
 /* Story */
 .story { max-width: 1280px; margin: 0 auto; padding: 12px clamp(16px, 4vw, 48px) 80px; display: flex; flex-direction: column; gap: 24px; }
-.backbar { position: sticky; top: 0; z-index: 10; padding: env(safe-area-inset-top, 0px) 0 0; background: var(--paper); }
+.backbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: env(safe-area-inset-top, 0px) 0 0; background: var(--paper); }
+.backbar .btn { min-height: 40px; align-self: center; }
+.backbar .notice { flex-basis: 100%; margin-bottom: 8px; }
 .backbar a { display: inline-flex; align-items: center; min-height: 48px; font: 600 15px/1 var(--f-display); color: var(--pencil); }
 html:has(.backbar) { scroll-padding-top: 60px; }
 .headline { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }

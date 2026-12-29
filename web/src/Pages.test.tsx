@@ -82,6 +82,12 @@ describe('story page', () => {
     expect(screen.getByRole('link', { name: /front page/i }).getAttribute('href')).toBe('/');
   });
 
+  test('has one Save button, in the bar that stays at the top', async () => {
+    open('/story/a', { '/api/stories/a': story('a') });
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(save.closest('.backbar')).toBeTruthy();
+  });
+
   test('can be saved and unsaved', async () => {
     const { server } = open('/story/a', { '/api/stories/a': story('a') });
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }));

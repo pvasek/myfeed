@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { send, useApi, useChange } from './api';
 import { Summary } from './Explainer';
 import { Original, useOpened } from './opened';
@@ -7,12 +7,12 @@ import { dayName, dayOf, plural, shortDay } from './text';
 import { rememberOpened } from './Tile';
 import type { Source, StoryData } from './types';
 
-/** Leads to the list that the story was opened from. */
-function Back() {
+/** Leads to the list that the story was opened from. It stays in view, and so does what is put beside it. */
+function Back({ children }: { children?: ReactNode }) {
   const from = cameFrom();
   const day = dayOf(from);
   const [href, name] = day ? [from, dayName(day)] : from === '/saved' ? [from, 'saved stories'] : from === '/read' ? [from, 'read items'] : ['/', 'the front page'];
-  return <div className="backbar"><Link href={href}>← Back to {name}</Link></div>;
+  return <div className="backbar"><Link href={href}>← Back to {name}</Link>{children}</div>;
 }
 
 export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) => void }) {
@@ -37,7 +37,7 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
 
   return (
     <main className="story">
-      <Back />
+      <Back><Save story={story} onSaved={onSaved} /></Back>
       <div className="headline">
         <div className="kicker">
           {story.topic && <span>{story.topic}</span>}
@@ -67,7 +67,6 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
               </li>
             ))}
           </ol>
-          <Save story={story} onSaved={onSaved} />
           <Feedback story={story} />
           {(story.why.reason || story.why.weights.length > 0) && (
             <section aria-label="Why it’s here" className="why">
@@ -91,10 +90,10 @@ function Save({ story, onSaved }: { story: StoryData; onSaved: (by: 1 | -1) => v
     onSaved(isSaved ? -1 : 1);
   });
   return (
-    <div className="buttons">
+    <>
       <button type="button" className={`btn${isSaved ? ' on' : ''}`} aria-pressed={isSaved} onClick={toggle}>{isSaved ? 'Saved' : 'Save'}</button>
       {error && <p role="alert" className="notice warn">{error}</p>}
-    </div>
+    </>
   );
 }
 
