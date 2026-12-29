@@ -122,8 +122,12 @@ ul, ol { list-style: none; }
 .backbar { position: sticky; top: 0; z-index: 10; padding: env(safe-area-inset-top, 0px) 0 0; background: var(--paper); }
 .backbar a { display: inline-flex; align-items: center; min-height: 48px; font: 600 15px/1 var(--f-display); color: var(--pencil); }
 html:has(.backbar) { scroll-padding-top: 60px; }
-.headline { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
-.headline h1 { font: 800 clamp(30px, 4.2vw, 52px)/1.04 var(--f-display); letter-spacing: -0.035em; text-wrap: balance; }
+.headline { display: flex; flex-direction: column; gap: 12px; }
+.labels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.labels .kicker { flex: 1 1 0; min-width: 0; }
+.labels .btn { min-height: 40px; align-self: center; }
+.labels .notice { flex-basis: 100%; }
+.headline h1 { max-width: 900px; font: 800 clamp(30px, 4.2vw, 52px)/1.04 var(--f-display); letter-spacing: -0.035em; text-wrap: balance; }
 .dek { max-width: 64ch; font: 400 20px/1.5 var(--f-text); color: var(--ink2); }
 .wide { width: 100%; aspect-ratio: 4 / 1; object-fit: cover; border-radius: 14px; display: block; background: var(--pile); }
 .columns { display: flex; flex-wrap: wrap; gap: 40px 56px; align-items: flex-start; }

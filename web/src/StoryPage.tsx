@@ -39,11 +39,14 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
     <main className="story">
       <Back />
       <div className="headline">
-        <div className="kicker">
-          {story.topic && <span>{story.topic}</span>}
-          {story.sources.length > 1 && <span className="chip">{plural(story.sources.length, 'post')}</span>}
-          {story.needsAction && <span className="chip warn">Needs action</span>}
-          {story.developing && <span className="chip quiet">Developing</span>}
+        <div className="labels">
+          <div className="kicker">
+            {story.topic && <span>{story.topic}</span>}
+            {story.sources.length > 1 && <span className="chip">{plural(story.sources.length, 'post')}</span>}
+            {story.needsAction && <span className="chip warn">Needs action</span>}
+            {story.developing && <span className="chip quiet">Developing</span>}
+          </div>
+          <Save story={story} onSaved={onSaved} />
         </div>
         <h1>{story.title}</h1>
         {story.subtitle && <p className="dek">{story.subtitle}</p>}
@@ -67,7 +70,6 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
               </li>
             ))}
           </ol>
-          <Save story={story} onSaved={onSaved} />
           <Feedback story={story} />
           {(story.why.reason || story.why.weights.length > 0) && (
             <section aria-label="Why it’s here" className="why">
@@ -91,10 +93,10 @@ function Save({ story, onSaved }: { story: StoryData; onSaved: (by: 1 | -1) => v
     onSaved(isSaved ? -1 : 1);
   });
   return (
-    <div className="buttons">
+    <>
       <button type="button" className={`btn${isSaved ? ' on' : ''}`} aria-pressed={isSaved} onClick={toggle}>{isSaved ? 'Saved' : 'Save'}</button>
       {error && <p role="alert" className="notice warn">{error}</p>}
-    </div>
+    </>
   );
 }
 
