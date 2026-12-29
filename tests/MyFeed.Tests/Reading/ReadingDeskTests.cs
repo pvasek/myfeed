@@ -137,6 +137,31 @@ public sealed class ReadingDeskTests : IDisposable
         Assert.Equal(["b"], (await _store.ReadAsync<ReaderState>(Documents.ReaderState))!.Value.Read.Keys);
     }
 
+    [Fact]
+    public async Task Read_stories_are_listed_last_read_first_also_after_the_boundary_moved()
+    {
+        await Edition(6, 0, "a", "b", "c");
+        Go(7); await Desk.OpenedAsync("a");
+        Go(8); await Desk.OpenedAsync("b");
+        await Desk.MarkReadAsync(At(6));
+        Assert.Equal(["b", "a"], (await Desk.ReadStoriesAsync()).Select(s => s.Story.Id));
+        Go(9); await Desk.OpenedAsync("a");
+        Assert.Equal(["a", "b"], (await Desk.ReadStoriesAsync()).Select(s => s.Story.Id));
+        Go(10, 90);
+        Assert.Empty(await Desk.ReadStoriesAsync());
+    }
+
+    [Fact]
+    public async Task A_read_story_that_gains_something_is_not_listed_until_it_is_opened_again()
+    {
+        await Edition(6, 0, "a");
+        Go(7); await Desk.OpenedAsync("a");
+        await Edition(12, 0, "a+");
+        Assert.Empty(await Desk.ReadStoriesAsync());
+        await Desk.OpenedAsync("a");
+        Assert.Equal("a", (await Desk.ReadStoriesAsync()).Single().Story.Id);
+    }
+
     // ---- Read items
 
     /// <summary>What the edition stage and the collector write besides the edition.</summary>

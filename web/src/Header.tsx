@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { cameFrom, go, Link, usePath } from './router';
 import { dayName, dayOf, isDay } from './text';
+import { unread } from './types';
 import type { DayInMenu, FrontData, Me } from './types';
 
 export function Header({ front, me }: { front?: FrontData; me?: Me }) {
   const path = usePath();
-  const nav = [['/', 'Today'], ['/sources', 'Sources'], ['/saved', 'Saved']] as const;
+  const nav = [['/', 'Today'], ['/sources', 'Sources'], ['/saved', 'Saved'], ['/read', 'Read items']] as const;
   return (
     <header className="top">
       <div className="inner">
@@ -18,7 +19,7 @@ export function Header({ front, me }: { front?: FrontData; me?: Me }) {
           ))}
         </nav>
         <div className="tools">
-          <DateMenu days={front?.days ?? []} stories={front?.tiles.length} path={path} />
+          <DateMenu days={front?.days ?? []} stories={front && unread(front).length} path={path} />
           <Account me={me} />
         </div>
       </div>

@@ -110,6 +110,15 @@ public sealed class ReadingApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Read_stories_are_served()
+    {
+        Assert.Equal(0, (await Get("/api/read-stories")).GetProperty("stories").GetArrayLength());
+        await Send(HttpMethod.Post, "/api/stories/s1/open");
+        var story = (await Get("/api/read-stories")).GetProperty("stories")[0];
+        Assert.Equal(("s1", true), (story.GetProperty("id").GetString(), story.GetProperty("isRead").GetBoolean()));
+    }
+
+    [Fact]
     public async Task Keeping_works_over_http()
     {
         Assert.Equal(HttpStatusCode.NoContent, await Send(HttpMethod.Post, "/api/kept/i2"));

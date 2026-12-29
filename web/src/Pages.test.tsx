@@ -325,6 +325,36 @@ describe('saved', () => {
   });
 });
 
+describe('read items', () => {
+  const read = (id: string) => ({ id, title: `Story ${id}`, subtitle: 'S', topic: 'AI', image: null, updated: '2026-11-28T05:00:00Z', isRead: true, posts: 2, outlets: ['Example'] });
+
+  test('are found from the menu, in the order of the server, without a mark on each', async () => {
+    open('/', { '/api/read-stories': { stories: [read('b'), read('a')] }, '/api/front': front([]) });
+    await userEvent.click(await screen.findByRole('link', { name: 'Read items' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Read items' })).toBeTruthy();
+    const tiles = await screen.findAllByRole('article');
+    expect(tiles.map((t) => within(t).getByRole('heading').textContent)).toEqual(['Story b', 'Story a']);
+    expect(screen.queryByText('Read')).toBeNull();
+  });
+
+  test('a story opened from there leads back there, and does not return to the front page', async () => {
+    Element.prototype.scrollIntoView = () => {};
+    const { server } = open('/read', { '/api/read-stories': { stories: [read('a')] }, '/api/stories/a': story('a'), '/api/front': front([tile('a', { isRead: true }), tile('b')]) });
+    await userEvent.click(await screen.findByRole('link', { name: 'Story a' }));
+    await waitFor(() => expect(server.sentTo('/api/stories/a/open').length).toBe(1));
+    await userEvent.click(await screen.findByRole('link', { name: /Back to read items/ }));
+    expect(await screen.findByText('Last opened')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Today' }));
+    expect(await screen.findByRole('link', { name: 'Story b' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Story a' })).toBeNull();
+  });
+
+  test('explain themselves when there are none', async () => {
+    open('/read', { '/api/front': front([]) });
+    expect(await screen.findByText(/Nothing has been read yet/)).toBeTruthy();
+  });
+});
+
 describe('everything collected', () => {
   test('the plain list is still there', async () => {
     open('/items', {

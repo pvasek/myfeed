@@ -11,11 +11,11 @@ import type { Source, StoryData } from './types';
 function Back() {
   const from = cameFrom();
   const day = dayOf(from);
-  const [href, name] = day ? [from, dayName(day)] : from === '/saved' ? [from, 'saved stories'] : ['/', 'the front page'];
+  const [href, name] = day ? [from, dayName(day)] : from === '/saved' ? [from, 'saved stories'] : from === '/read' ? [from, 'read items'] : ['/', 'the front page'];
   return <div className="backbar"><Link href={href}>← Back to {name}</Link></div>;
 }
 
-export function StoryPage({ id, onChange }: { id: string; onChange: () => void }) {
+export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) => void }) {
   const { data: story, error, missing } = useApi<StoryData>(`/api/stories/${id}`);
   const { open, isItemRead } = useOpened();
   const isRead = (s: Source) => isItemRead({ id: s.itemId, isRead: s.isRead });
@@ -62,7 +62,7 @@ export function StoryPage({ id, onChange }: { id: string; onChange: () => void }
               </li>
             ))}
           </ol>
-          <Save story={story} onChange={onChange} />
+          <Save story={story} onSaved={onSaved} />
           <Feedback story={story} />
           {(story.why.reason || story.why.weights.length > 0) && (
             <section aria-label="Why it’s here" className="why">
@@ -77,13 +77,13 @@ export function StoryPage({ id, onChange }: { id: string; onChange: () => void }
   );
 }
 
-function Save({ story, onChange }: { story: StoryData; onChange: () => void }) {
+function Save({ story, onSaved }: { story: StoryData; onSaved: (by: 1 | -1) => void }) {
   const [isSaved, setSaved] = useState(story.isSaved);
   const { error, change } = useChange();
   const toggle = () => change(async () => {
     await send(isSaved ? 'DELETE' : 'PUT', `/api/saved/${story.id}`);
     setSaved(!isSaved);
-    onChange();
+    onSaved(isSaved ? -1 : 1);
   });
   return (
     <div className="buttons">

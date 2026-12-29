@@ -115,11 +115,40 @@ describe('read stories', () => {
   beforeEach(() => { Element.prototype.scrollIntoView = () => {}; });
   const isRead = async (name: string) => within(await tileOf(name)).queryByText('Read') !== null;
 
-  test('are marked, and stay where they are', async () => {
-    open('/', { '/api/front': front([tile('a'), tile('b', { isRead: true }), tile('c')]) });
-    expect([await isRead('Story a'), await isRead('Story b'), await isRead('Story c')]).toEqual([false, true, false]);
+  const titles = async () => (await screen.findAllByRole('article')).map((a) => within(a).getByRole('heading').textContent);
+
+  test('are not on the page when it is loaded, and not counted', async () => {
+    open('/', { '/api/front': front([tile('a', { isRead: true }), tile('b'), tile('c')]) });
+    expect(await titles()).toEqual(['Story b', 'Story c']);
+    await userEvent.click(screen.getByRole('button', { name: 'Since your last visit' }));
+    expect(screen.getByRole('menuitemradio', { name: /Since your last visit/ }).textContent).toContain('2 stories');
+  });
+
+  test('stay in place, marked, until the page is loaded again', async () => {
+    const answers = { '/api/front': front([tile('a'), tile('b'), tile('c')]), '/api/stories/b': story('b') };
+    const { server, unmount } = open('/', answers);
+    await userEvent.click(await screen.findByRole('link', { name: 'Story b' }));
+    await waitFor(() => expect(server.sentTo('/api/stories/b/open').length).toBe(1));
+    server.answers['/api/front'] = front([tile('a'), tile('b', { isRead: true }), tile('c')], { saved: 1 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: 'Saved' });
+    expect(screen.getByRole('link', { name: /^Saved/ }).textContent).toBe('Saved1');
+    await userEvent.click(screen.getByRole('link', { name: /Back to the front page/ }));
+    expect(await titles()).toEqual(['Story a', 'Story b', 'Story c']);
     expect((await tileOf('Story b')).classList).toContain('read');
-    expect((await screen.findAllByRole('article')).map((a) => within(a).getByRole('heading').textContent)).toEqual(['Story a', 'Story b', 'Story c']);
+
+    unmount();
+    open('/', server.answers);
+    expect(await titles()).toEqual(['Story a', 'Story c']);
+  });
+
+  test('when all are read, the page says where they are and still offers the rest', async () => {
+    const leftOut = [{ itemId: 'x', title: 'Buy now', link: null, outlet: 'Shop', reason: 'Sells something', category: 'marketing', isKept: false, isRead: false }];
+    open('/', { '/api/front': front([tile('a', { isRead: true })], { leftOut }) });
+    expect((await within(await screen.findByRole('main')).findByRole('link', { name: 'read items' })).getAttribute('href')).toBe('/read');
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Left out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mark read' })).toBeTruthy();
   });
 
   test('a story is read as soon as its page was open', async () => {
@@ -231,7 +260,7 @@ describe('header', () => {
     open('/', { '/api/front': front([tile('a')], { saved: 3 }) });
     await tileOf('Story a');
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/', '/sources', '/saved']);
+    expect(within(nav).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/', '/sources', '/saved', '/read']);
     expect(within(nav).getByText('3')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign out' }).getAttribute('href')).toBe('/.auth/logout');
   });

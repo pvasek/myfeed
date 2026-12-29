@@ -3,6 +3,7 @@ import { send, useApi, useChange } from './api';
 import { LeftOut } from './LeftOut';
 import { Link } from './router';
 import { lastOpened, Tile } from './Tile';
+import { unread } from './types';
 import type { FrontData, Keys, Spending } from './types';
 
 export function FrontPage({ front, error: loadError, reload }: { front?: FrontData; error?: string; reload: () => Promise<void> }) {
@@ -19,7 +20,7 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
   const markRead = () => change(async () => { await send('POST', '/api/read', { newest }); await reload(); });
   const undo = () => change(async () => { await send('POST', '/api/read/undo'); await reload(); });
 
-  const [lead, ...rest] = front?.tiles ?? [];
+  const [lead, ...rest] = front ? unread(front) : [];
   const side = rest.slice(0, 2);
   const under = rest.slice(2, 4);
   return (
@@ -39,16 +40,19 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
           {front.canUndo && <button type="button" className="btn" onClick={undo}>Undo</button>}
         </div>
       )}
-      {lead && (
+      {front && front.tiles.length > 0 && (
         <>
-          <section aria-label="Top stories" className="topstories">
-            <Tile tile={lead} size="lead" isLast={last === lead.storyId} />
-            {side.length > 0 && <div className="sides">{side.map((t) => <Tile key={t.storyId} tile={t} size="side" isLast={last === t.storyId} />)}</div>}
-            {under.length > 0 && <div className="under" data-testid="under-lead">{under.map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}</div>}
-          </section>
+          {!lead && <p className="notice">You have read every story since your last visit. They are among the <Link href="/read"><u>read items</u></Link>.</p>}
+          {lead && (
+            <section aria-label="Top stories" className="topstories">
+              <Tile tile={lead} size="lead" isLast={last === lead.storyId} />
+              {side.length > 0 && <div className="sides">{side.map((t) => <Tile key={t.storyId} tile={t} size="side" isLast={last === t.storyId} />)}</div>}
+              {under.length > 0 && <div className="under" data-testid="under-lead">{under.map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}</div>}
+            </section>
+          )}
           <section aria-label="More stories" className="grid">
             {rest.slice(4).map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}
-            <LeftOut items={front!.leftOut} />
+            <LeftOut items={front.leftOut} />
           </section>
           <div className="done">
             <span>That’s everything since your last visit. Mark it read, and the next one starts from here.</span>

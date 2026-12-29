@@ -75,7 +75,8 @@ public static class ReadingApi
         app.MapPost("/api/stories/{id}/ask", AskAsync);
 
         app.MapGet("/api/saved", async (ReadingDesk desk, CancellationToken ct) =>
-            new { Stories = (await desk.SavedAsync(ct)).Select(v => new { v.Story.Id, v.Story.Title, v.Story.Subtitle, v.Story.Topic, v.Story.Image, v.Story.Updated, v.IsRead, Posts = v.Story.Sources.Count, Outlets = v.Story.Sources.Select(x => x.Outlet).Distinct() }) });
+            new { Stories = (await desk.SavedAsync(ct)).Select(ViewOf) });
+        app.MapGet("/api/read-stories", async (ReadingDesk desk, CancellationToken ct) => new { Stories = (await desk.ReadStoriesAsync(ct)).Select(ViewOf) });
         app.MapPut("/api/saved/{id}", async (string id, ReadingDesk desk, CancellationToken ct) => await desk.SaveAsync(id, ct) ? Results.NoContent() : Results.NotFound());
         app.MapDelete("/api/saved/{id}", async (string id, ReadingDesk desk, CancellationToken ct) =>
         {
@@ -112,6 +113,12 @@ public static class ReadingApi
     {
         view.Tile.StoryId, view.Tile.Title, view.Tile.Subtitle, view.Tile.Topic, view.Tile.Posts, view.Tile.Developing, view.Tile.NeedsAction,
         view.Tile.Outlets, view.Tile.Image, view.Tile.Link, view.Tile.Newest, view.IsUpdated, view.IsRead,
+    };
+
+    private static object ViewOf(ListedStory view) => new
+    {
+        view.Story.Id, view.Story.Title, view.Story.Subtitle, view.Story.Topic, view.Story.Image, view.Story.Updated, view.IsRead,
+        Posts = view.Story.Sources.Count, Outlets = view.Story.Sources.Select(s => s.Outlet).Distinct(),
     };
 
     private static string DateOf(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
