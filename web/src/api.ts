@@ -6,7 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-async function read<T>(url: string): Promise<T> {
+export async function read<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) throw new ApiError(response.status);
   return response.json();

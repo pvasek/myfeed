@@ -116,6 +116,7 @@ public sealed class ReadingApiTests : IDisposable
         await Send(HttpMethod.Post, "/api/stories/s1/open");
         var story = (await Get("/api/read-stories")).GetProperty("stories")[0];
         Assert.Equal(("s1", true), (story.GetProperty("id").GetString(), story.GetProperty("isRead").GetBoolean()));
+        Assert.Equal(0, (await Get("/api/read-stories?before=2020-01-01T00%3A00%3A00.1234567%2B00%3A00")).GetProperty("stories").GetArrayLength());
     }
 
     [Fact]

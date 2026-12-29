@@ -25,6 +25,8 @@ export type ExplainerData = {
   diagram: { title: string; inOrder: boolean; boxes: { name: string; text: string }[]; caption: string } | null;
   numbers: { value: string; label: string }[]; forYou: string; uncertain: string;
 };
+/** One part of what was read. `next` is where the following one starts. */
+export type ReadData = ListData & { next: string | null };
 /** The saved or the read stories. */
 export type ListData = { stories: { id: string; title: string; subtitle: string; topic: string; image: string | null; updated: string; isRead: boolean; posts: number; outlets: string[] }[] };
 export type Spending = { total: number; limit: number; limitReached: boolean; steps: { step: string; calls: number; cost: number }[] };

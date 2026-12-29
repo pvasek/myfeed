@@ -144,11 +144,11 @@ public sealed class ReadingDeskTests : IDisposable
         Go(7); await Desk.OpenedAsync("a");
         Go(8); await Desk.OpenedAsync("b");
         await Desk.MarkReadAsync(At(6));
-        Assert.Equal(["b", "a"], (await Desk.ReadStoriesAsync()).Select(s => s.Story.Id));
+        Assert.Equal(["b", "a"], (await Desk.ReadStoriesAsync()).Stories.Select(s => s.Story.Id));
         Go(9); await Desk.OpenedAsync("a");
-        Assert.Equal(["a", "b"], (await Desk.ReadStoriesAsync()).Select(s => s.Story.Id));
+        Assert.Equal(["a", "b"], (await Desk.ReadStoriesAsync()).Stories.Select(s => s.Story.Id));
         Go(10, 90);
-        Assert.Empty(await Desk.ReadStoriesAsync());
+        Assert.Empty((await Desk.ReadStoriesAsync()).Stories);
     }
 
     [Fact]
@@ -157,9 +157,31 @@ public sealed class ReadingDeskTests : IDisposable
         await Edition(6, 0, "a");
         Go(7); await Desk.OpenedAsync("a");
         await Edition(12, 0, "a+");
-        Assert.Empty(await Desk.ReadStoriesAsync());
+        Assert.Empty((await Desk.ReadStoriesAsync()).Stories);
         await Desk.OpenedAsync("a");
-        Assert.Equal("a", (await Desk.ReadStoriesAsync()).Single().Story.Id);
+        Assert.Equal("a", (await Desk.ReadStoriesAsync()).Stories.Single().Story.Id);
+    }
+
+    [Fact]
+    public async Task Read_stories_come_in_parts_that_neither_repeat_nor_miss_any()
+    {
+        var ids = Enumerable.Range(0, 50).Select(i => $"s{i}").ToArray();
+        await Edition(6, 0, ids);
+        Go(7);
+        foreach (var id in ids) { _clock.Advance(TimeSpan.FromSeconds(1)); await Desk.OpenedAsync(id); }
+        await Edition(12, 0, "s49+");
+
+        var (seen, sizes, next) = (new List<string>(), new List<int>(), (DateTimeOffset?)null);
+        do
+        {
+            var part = await Desk.ReadStoriesAsync(next);
+            seen.AddRange(part.Stories.Select(s => s.Story.Id));
+            sizes.Add(part.Stories.Count);
+            next = part.Next;
+        } while (next is not null);
+
+        Assert.Equal(ids.Reverse().Skip(1), seen);
+        Assert.Equal([23, 24, 2], sizes);
     }
 
     // ---- Read items

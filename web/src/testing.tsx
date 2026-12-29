@@ -59,7 +59,7 @@ export const base = {
   '/api/spending': { month: '2026-11', total: 1.5, limit: 20, limitReached: false, steps: [{ step: 'screen', calls: 30, cost: 1.5 }] },
   '/api/items': { days: [], leftOut: [] },
   '/api/saved': { stories: [] },
-  '/api/read-stories': { stories: [] },
+  '/api/read-stories': { stories: [], next: null },
 };
 
 export function open(path: string, answers: Record<string, Answer>) {

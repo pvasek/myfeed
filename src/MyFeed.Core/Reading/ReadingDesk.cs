@@ -16,6 +16,9 @@ public sealed record TileView(Tile Tile, bool IsUpdated, bool IsRead);
 /// <summary>A story in the list of the saved or of the read ones.</summary>
 public sealed record ListedStory(Story Story, bool IsRead);
 
+/// <param name="Next">Where the next part starts, when there is more.</param>
+public sealed record ReadStories(IReadOnlyList<ListedStory> Stories, DateTimeOffset? Next);
+
 public sealed record LeftOutView(LeftOutItem Item, bool IsKept, bool IsRead);
 
 public sealed record DayInMenu(DateOnly Date, int Stories);
@@ -38,7 +41,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
     private static readonly TimeSpan ShownAtMost = TimeSpan.FromDays(14);
     private static readonly TimeSpan ShownAtFirst = TimeSpan.FromDays(7);
     private static readonly TimeSpan RemembersReadFor = TimeSpan.FromDays(90);
-    private const int ReadListedAtMost = 200;
+    private const int ReadAtOnce = 24;
     private const int DaysInMenu = 7;
     private const int PlacesPerMention = 3;
 
@@ -178,14 +181,20 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         return stories;
     }
 
-    /// <summary>What was read, the last one first. A story that has gained something since is unread again, so it is not among them.</summary>
-    public async Task<IReadOnlyList<ListedStory>> ReadStoriesAsync(CancellationToken ct = default)
+    /// <summary>
+    /// What was read, the last one first, a part at a time. A story that has gained something since is unread again, so it is not among them,
+    /// and a part can be shorter for it.
+    /// </summary>
+    /// <param name="before">Where the part before this one ended.</param>
+    public async Task<ReadStories> ReadStoriesAsync(DateTimeOffset? before = null, CancellationToken ct = default)
     {
         var state = await StateAsync(ct);
         var forgotten = clock.GetUtcNow() - RemembersReadFor;
-        var ids = state.Read.Where(r => r.Value.At > forgotten).OrderByDescending(r => r.Value.At).Take(ReadListedAtMost).Select(r => r.Key);
-        var stories = await Task.WhenAll(ids.Select(async id => (await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value));
-        return [.. stories.OfType<Story>().Where(s => state.HasRead(s.Id, s.Updated)).Select(s => new ListedStory(s, true))];
+        var rest = state.Read.Where(r => r.Value.At > forgotten && !(r.Value.At >= before)).OrderByDescending(r => r.Value.At).ToList();
+        var part = rest.Take(ReadAtOnce).ToList();
+        var stories = await Task.WhenAll(part.Select(async r => (await store.ReadAsync<Story>(Documents.Story(r.Key), ct))?.Value));
+        return new ReadStories([.. stories.OfType<Story>().Where(s => state.HasRead(s.Id, s.Updated)).Select(s => new ListedStory(s, true))],
+            rest.Count > part.Count ? part[^1].Value.At : null);
     }
 
     /// <summary>The item should not have been left out. It goes into the next edition.</summary>
