@@ -1,11 +1,9 @@
 # Deployment architecture
 
 How My feed runs in Azure: which resources there are, what each is for, and how they work together.
-Everything here is described in [`infra/main.bicep`](../infra/main.bicep) and put in place by [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
-The "Deploy to Azure" button in the [README](../README.md) applies the same template by hand.
+Everything here is described in [`infra/main.bicep`](../infra/main.bicep) and put in place by the "Deploy to Azure" button in the [README](../README.md).
+After that, [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) puts every new version of the image into it.
 The steps to set up either are in [Deployment](../agents/specs/deployment.md).
-
-> **Status: not deployed yet.** The template compiles and the image runs locally, but the whole has not run on Azure.
 
 ## Overview
 
@@ -70,7 +68,7 @@ flowchart LR
 
 ## Resource groups
 
-There is **one resource group**. You create it once and give its name to the deployment (`AZURE_RESOURCE_GROUP`). It holds everything the app has in Azure, and nothing else should be in it:
+There is **one resource group**. You create it once and give its name to the GitHub workflow (`AZURE_RESOURCE_GROUP`). It holds everything the app has in Azure, and nothing else should be in it:
 
 - GitHub may change this group only, not the rest of the subscription.
 - Deleting the group removes the app **and all its data**.
@@ -80,7 +78,6 @@ These parts live outside the group:
 
 | Part | Where | Why |
 |---|---|---|
-| App registration for GitHub | Microsoft Entra, in the subscription's tenant | Lets the GitHub workflow sign in to Azure without a password |
 | Google OAuth client | Google Cloud | Google only signs people in for apps it knows |
 | Image, code, deployment values | GitHub | The registry is free of a fixed fee, unlike Azure's |
 | Claude and X accounts | Anthropic, X | Everyone brings their own, and is billed there. The Azure budget doesn't include them |
@@ -98,6 +95,7 @@ These parts live outside the group:
 | Storage account | `myfeed…` | All data: the list of approved people, and a folder for each person with items, stories, pictures and settings | One private container `data`; no shared keys; replaced files are kept for 14 days |
 | Key Vault | `myfeed-…` | Everyone's own Claude key and X token | Written, read and deleted only by the managed identity. A removed key is purged at once |
 | Managed identity | `myfeed` | Who the two programs are, so they need no passwords for storage or the vault | Two roles, see below |
+| Managed identity | `myfeed-github` | Lets the GitHub workflow sign in to Azure without a password | Created by hand, not by the template |
 | Log Analytics workspace | `myfeed` | Output and errors of both programs | Kept 30 days, at most 0.1 GB a day |
 | Budget | `myfeed` | Emails when costs pass $5 and $10 in a month | A warning only; it stops nothing |
 
@@ -131,39 +129,31 @@ flowchart LR
   test --> build["Build one image"]
   build --> registry["Store it in ghcr.io,<br/>tagged with the commit"]
   registry --> login["Sign in to Azure<br/>without a password"]
-  login --> bicep["Apply main.bicep to<br/>the resource group"]
-  bicep --> done["Web app and collector<br/>use the new image"]
+  login --> switch["Switch web app and<br/>collector to the image"]
+  switch --> done["Check that the new<br/>web app started"]
 ```
 
-The template describes the wanted state, so the first deployment creates everything and later ones change only what is different. If a step fails, the later ones don't run.
+The workflow changes only the image. A change of the template is applied by hand; the template describes the wanted state, so applying it again changes only what is different. If a step fails, the later ones don't run. If a new web app doesn't start, the old one keeps running and the workflow fails.
 
 ## Who may do what
 
 | Who | Signs in with | May |
 |---|---|---|
 | The two programs | Managed identity `myfeed` | Read and write files (Storage Blob Data Contributor, this storage account) and read, write and delete secrets (Key Vault Secrets Officer, this vault) |
-| The GitHub workflow | Federated credential, only for the `production` environment of this repository | Everything in the resource group (Owner, because it assigns the two roles above) |
+| The GitHub workflow | Managed identity `myfeed-github` with a federated credential, only for the `production` environment of this repository | Change the resources in the group (Contributor), but not assign roles. Whoever can push to `main` decides what the app does, and so could reach the data |
 | The administrator | Google account in `ADMIN_EMAIL` | Use their own feed, and approve and remove others |
 | Approved people | Google | Use their own feed |
 | Whoever has access to the resource group in Azure | Azure account | Can give themselves the right to read everyone's data and keys. The app itself shows them to nobody else |
 
 ## What you supply
 
-The template contains no subscription, address, email or key. Everything comes from the GitHub environment `production`, or from the form that the button opens.
+The template contains no subscription, address, email or key. They come from the form that the button opens, which explains each. The GitHub workflow needs only these variables, none of them secret:
 
-| GitHub name | Type | Bicep parameter | Ends up in |
-|---|---|---|---|
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Variable | none | Used by the workflow to sign in to Azure |
-| `AZURE_RESOURCE_GROUP` | Variable | none | Where the template is applied |
-| `GOOGLE_CLIENT_ID` | Variable | `googleClientId` | Sign-in settings |
-| `GOOGLE_CLIENT_SECRET` | Secret | `googleClientSecret` | Secret of the web app |
-| `ADMIN_EMAIL` | Secret | `adminEmail` | Setting of both programs |
-| `REGISTRY_TOKEN` | Secret, only for a private image | `registryToken` | Secret of the web app and the job, to fetch the image |
-| `BUDGET_EMAIL` | Secret | `budgetEmail` | Budget |
-| `BUDGET_START` | Variable | `budgetStart` | Budget; first day of the month of the first deployment, never changed later |
-| `TIME_ZONE` | Variable, optional | `timeZone` | Setting of both programs, such as `Europe/Berlin` (the default). Decides what 6:00 means, when the daily edition comes out unless someone chooses another hour |
-
-The workflow adds the image and the registry user itself.
+| GitHub variable | What it is |
+|---|---|
+| `AZURE_CLIENT_ID` | Client ID of the managed identity `myfeed-github`. Without it the workflow only publishes the image |
+| `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Where to sign in |
+| `AZURE_RESOURCE_GROUP` | The group whose web app and collector get the new image |
 
 ## Costs
 
