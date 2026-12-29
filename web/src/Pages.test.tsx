@@ -21,6 +21,15 @@ describe('story page', () => {
     expect(within(sources[0]!).getByRole('link').getAttribute('href')).toBe('https://example.com/1');
   });
 
+  test('says that it is opening until it is there', async () => {
+    let finish = (_: Response) => {};
+    open('/story/a', { '/api/stories/a': () => new Promise((done) => { finish = done; }) });
+    expect(await screen.findByText(/opening the story/i)).toBeTruthy();
+    finish(Response.json(story('a')));
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/opening the story/i)).toBeNull();
+  });
+
   test('opening is recorded once', async () => {
     const { server } = open('/story/a', { '/api/stories/a': story('a') });
     await screen.findByRole('heading', { level: 1 });
@@ -119,11 +128,11 @@ describe('the full summary', () => {
   test('is written when the story is opened, once, and shown when it is there', async () => {
     let finish = (_: Response) => {};
     const { server } = open('/story/a', { '/api/stories/a': story('a', { explainerIsDue: true }), 'POST /api/stories/a/explainer': () => new Promise((done) => { finish = done; }) });
-    expect(await screen.findByText(/is being written/i)).toBeTruthy();
+    expect(await screen.findByText(/writing the full summary/i)).toBeTruthy();
     expect(screen.getByText('The summary in a few sentences.')).toBeTruthy();
     finish(Response.json({ explainer: explainer() }));
     expect(await screen.findByText('It got faster.')).toBeTruthy();
-    expect(screen.queryByText(/is being written/i)).toBeNull();
+    expect(screen.queryByText(/writing the full summary/i)).toBeNull();
     expect(server.sentTo('/api/stories/a/explainer').length).toBe(1);
   });
 
@@ -154,10 +163,10 @@ describe('the full summary', () => {
     let finish = (_: Response) => {};
     open('/story/a', { '/api/stories/a': story('a', { explainer: explainer(), explainerIsDue: true }), 'POST /api/stories/a/explainer': () => new Promise((done) => { finish = done; }) });
     expect(await screen.findByText('It got faster.')).toBeTruthy();
-    expect(screen.getByText(/being updated/i)).toBeTruthy();
+    expect(screen.getByText(/updating the full summary/i)).toBeTruthy();
     finish(Response.json({ explainer: explainer({ forYou: 'New.' }) }));
     expect(await screen.findByText('New.')).toBeTruthy();
-    expect(screen.queryByText(/being updated/i)).toBeNull();
+    expect(screen.queryByText(/updating the full summary/i)).toBeNull();
   });
 
   test('a failure says why and can be tried again', async () => {

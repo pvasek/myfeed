@@ -28,7 +28,12 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
 
   if (missing) return <main className="story"><Back /><p className="notice">There is no such story.</p></main>;
   if (error) return <main className="story"><Back /><p role="alert" className="notice warn">This page could not be loaded. {error}</p></main>;
-  if (!story) return <main className="story"><Back /></main>;
+  if (!story) return (
+    <main className="story">
+      <Back />
+      <div role="status" className="notice busy"><span className="spinner" aria-hidden="true" /><b>Opening the story…</b></div>
+    </main>
+  );
 
   return (
     <main className="story">
