@@ -110,12 +110,12 @@ The app runs in at most one copy because it is made for a few readers, not becau
 2. The built-in sign-in runs beside the app and sees every request first. Whoever isn't signed in goes to Google.
 3. The app gets the verified email. It lets in the administrator and approved people and refuses everyone else ([Sign-in](../agents/specs/sign-in.md)).
 4. Someone new is led through a short setup: Claude key, sources, topics, X.
-5. Pages come from the reader's own files, which are already stored. Claude is called, with the reader's own key, only when a story is opened for the first time, a question is asked or an edition is built by hand.
+5. Pages come from the reader's own files, which are already stored. Claude is called, with the reader's own key, only when a story without a full summary is opened, a question is asked or an edition is built by hand.
 
 ### Every two hours
 1. The job starts and goes through the administrator and the approved people, one after the other. What fails for one doesn't stop the others.
 2. For each, it takes a lease on their feed. If another run holds it, that feed is left to the other run.
-3. It reads their sources, and Claude screens what is new, with their key. Once a day, at the hour they chose, Claude also groups and ranks it into the daily edition and summarizes it.
+3. It reads their sources, and Claude screens what is new, with their key. Once a day, at the hour they chose, Claude also groups and ranks it into the daily edition and writes the short and full summaries.
 4. It writes the results to their folder. The web app shows them with the next request.
 
 ### Someone presses "Build now"

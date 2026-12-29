@@ -4,7 +4,7 @@ import { Original } from './opened';
 import type { ExplainerData, Source, StoryData } from './types';
 
 /**
- * The summary, short and in full. When the full one isn't there yet, opening the story has it written.
+ * The summary, short and in full. The full one is normally written ahead of time. When it isn't there yet, opening the story has it written.
  * It brings its own short version. Until then, the one from the last edition is shown.
  */
 export function Summary({ story }: { story: StoryData }) {
@@ -36,7 +36,16 @@ export function Summary({ story }: { story: StoryData }) {
       </div>
       {only?.link && <Original id={only.itemId} className="btn primary big" href={only.link}>Read at {only.outlet || 'the source'} ↗</Original>}
       <div aria-live="polite" className="writing">
-        {state.isWriting && <p className="meta">{explainer ? 'This is being updated with the newest sources.' : 'The full summary is being written, and a better short one with it. This usually takes 10 to 20 seconds.'}</p>}
+        {state.isWriting && (
+          <div className="notice busy">
+            <span className="spinner" aria-hidden="true" />
+            <span>
+              <b>{explainer ? 'Updating the full summary…' : 'Writing the full summary…'}</b>
+              <small>{explainer ? 'The story has new sources. Until this is ready, you see the earlier version.' : 'It appears here by itself, usually within half a minute.'}</small>
+            </span>
+          </div>
+        )}
+        {state.isWriting && !explainer && <div className="skeleton" aria-hidden="true"><i /><i /><i /><i /></div>}
       </div>
       {state.problem && (
         <div role="alert" className="notice warn retry">

@@ -74,6 +74,26 @@ public sealed class EditionBuildTests : IDisposable
     }
 
     [Fact]
+    public async Task Writes_the_full_summaries_too_so_that_a_story_opens_ready()
+    {
+        var text = string.Concat(Enumerable.Repeat("<p>This paragraph has enough words in it to look like a real article to a reader. </p>", 30));
+        _app.Web.Serve("https://example.com/1", $"<html><head><title>First</title></head><body><article><h1>First</h1>{text}</article></body></html>", "text/html; charset=utf-8");
+        await Send(Friend, HttpMethod.Post, "/api/keys/claude", new { key = Key });
+        _app.Claude.On(Step.Explain, _ => new
+        {
+            sections = new[] { new { title = "What happened", paragraphs = new[] { "It got faster." }, points = Array.Empty<string>(), code = "" } },
+            diagram = new { title = "", inOrder = false, boxes = Array.Empty<object>(), caption = "" }, numbers = Array.Empty<object>(), forYou = "", uncertain = "", inShort = "Faster.",
+        });
+        await Start(Friend);
+        Assert.Equal("Built", await Outcome(Friend));
+
+        var id = (await Get(Friend, "/api/front")).GetProperty("tiles")[0].GetProperty("storyId").GetString();
+        var story = await Get(Friend, "/api/stories/" + id);
+        Assert.Equal("Faster.", story.GetProperty("explainer").GetProperty("inShort").GetString());
+        Assert.False(story.GetProperty("explainerIsDue").GetBoolean());
+    }
+
+    [Fact]
     public async Task Says_when_there_is_nothing_new_and_forgets_it_after_an_hour()
     {
         await Start(Friend);

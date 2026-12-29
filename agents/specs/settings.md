@@ -17,7 +17,7 @@ Everyone with access has a feed of their own: sources, read marks, saved stories
 ## Settings page (`/settings`, in the account menu)
 Claude (key, monthly limit, models), X (token, monthly limit, posts of one person a day, Nitter), topics, time of the daily edition, length, and what was learned ([Tuning](tuning.md)). Where news comes from, also who is read on X, is on the Sources page.
 
-The daily edition has a **Build now** button, which the last step of the setup shows too once there is a source. It starts a build in the background, for the reader only ([Editing](editing.md)), and shows whether it is running, ready, had nothing new, met a run that was already going, or failed. The page can be closed meanwhile. The outcome is shown for an hour. Builds of several people happen one after the other. A restart of the web app ends a build; what it had stored is kept, and the next run goes on from there.
+The daily edition has a **Build now** button, which the last step of the setup shows too once there is a source. It starts a build in the background, for the reader only ([Editing](editing.md)), and shows whether it is running (until the summaries are written too), ready, had nothing new, met a run that was already going, or failed. The page can be closed meanwhile. The outcome is shown for an hour. Builds of several people happen one after the other. A restart of the web app ends a build; what it had stored is kept, and the next run goes on from there.
 
 ## Setup for new people (`/welcome`)
 - The front page leads there until the setup is finished or skipped, or an edition exists.

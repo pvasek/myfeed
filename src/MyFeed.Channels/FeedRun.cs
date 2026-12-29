@@ -7,6 +7,7 @@ using MyFeed.Core.Asking;
 using MyFeed.Core.Collecting;
 using MyFeed.Core.Editing;
 using MyFeed.Core.Fetching;
+using MyFeed.Core.Reading;
 using MyFeed.Core.Sources;
 using MyFeed.Core.Tuning;
 using MyFeed.Storage;
@@ -29,6 +30,7 @@ public sealed class FeedRun(IDocumentStore store, IWebFetcher web, IClaudeApi cl
             var collected = await PrepareAsync(token);
             await new EditionStage(store, _steps, clock, local).RunAsync(token);
             await new SummaryStage(store, _steps, clock).RunAsync(token);
+            await new ExplainStage(store, _steps, clock).RunAsync(token);
             await new LearnStage(store, _steps, clock).RunAsync(token);
             await new CountStage(store, clock).RunAsync(token);
             var (resolver, desk) = (new Resolver(web, store, _steps, Resolver.KnownInstances), new SuggestionDesk(store, clock));
@@ -49,6 +51,7 @@ public sealed class FeedRun(IDocumentStore store, IWebFetcher web, IClaudeApi cl
             await PrepareAsync(token);
             isBuilt = await new EditionStage(store, _steps, clock, local).BuildNowAsync(token);
             await new SummaryStage(store, _steps, clock).RunAsync(token);
+            await new ExplainStage(store, _steps, clock).RunAsync(token);
         }, ct);
         return !ran ? BuildResult.Busy : isBuilt ? BuildResult.Built : BuildResult.NothingNew;
     }

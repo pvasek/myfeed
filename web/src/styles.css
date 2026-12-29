@@ -132,6 +132,16 @@ html:has(.backbar) { scroll-padding-top: 60px; }
 .short .label { color: var(--pencil); }
 .short p { font: 400 21px/1.55 var(--f-text); }
 .writing:empty { display: none; }
+.busy { display: flex; align-items: center; gap: 14px; }
+.busy small { display: block; color: var(--ink2); }
+.spinner { flex: none; width: 22px; height: 22px; border: 3px solid var(--rule); border-top-color: var(--pencil); border-radius: 50%; animation: turn .9s linear infinite; }
+.skeleton { display: grid; gap: 12px; margin-top: 20px; }
+.skeleton i { height: 14px; border-radius: 7px; background: var(--tint); animation: breathe 1.6s ease-in-out infinite; }
+.skeleton i:first-child { width: 35%; height: 20px; }
+.skeleton i:last-child { width: 70%; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes breathe { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 6s; } .skeleton i { animation: none; } }
 .retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .explainer { display: flex; flex-direction: column; gap: 36px; }
 .explainer > section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
