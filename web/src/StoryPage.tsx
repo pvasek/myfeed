@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { send, useApi, useChange } from './api';
 import { Summary } from './Explainer';
 import { Original, useOpened } from './opened';
@@ -7,12 +7,12 @@ import { dayName, dayOf, plural, shortDay } from './text';
 import { rememberOpened } from './Tile';
 import type { Source, StoryData } from './types';
 
-/** Leads to the list that the story was opened from. It stays in view, and so does what is put beside it. */
-function Back({ children }: { children?: ReactNode }) {
+/** Leads to the list that the story was opened from. */
+function Back() {
   const from = cameFrom();
   const day = dayOf(from);
   const [href, name] = day ? [from, dayName(day)] : from === '/saved' ? [from, 'saved stories'] : from === '/read' ? [from, 'read items'] : ['/', 'the front page'];
-  return <div className="backbar"><Link href={href}>← Back to {name}</Link>{children}</div>;
+  return <div className="backbar"><Link href={href}>← Back to {name}</Link></div>;
 }
 
 export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) => void }) {
@@ -37,13 +37,16 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
 
   return (
     <main className="story">
-      <Back><Save story={story} onSaved={onSaved} /></Back>
+      <Back />
       <div className="headline">
-        <div className="kicker">
-          {story.topic && <span>{story.topic}</span>}
-          {story.sources.length > 1 && <span className="chip">{plural(story.sources.length, 'post')}</span>}
-          {story.needsAction && <span className="chip warn">Needs action</span>}
-          {story.developing && <span className="chip quiet">Developing</span>}
+        <div className="labels">
+          <div className="kicker">
+            {story.topic && <span>{story.topic}</span>}
+            {story.sources.length > 1 && <span className="chip">{plural(story.sources.length, 'post')}</span>}
+            {story.needsAction && <span className="chip warn">Needs action</span>}
+            {story.developing && <span className="chip quiet">Developing</span>}
+          </div>
+          <Save story={story} onSaved={onSaved} />
         </div>
         <h1>{story.title}</h1>
         {story.subtitle && <p className="dek">{story.subtitle}</p>}

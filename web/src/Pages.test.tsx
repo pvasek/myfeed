@@ -82,10 +82,11 @@ describe('story page', () => {
     expect(screen.getByRole('link', { name: /front page/i }).getAttribute('href')).toBe('/');
   });
 
-  test('has one Save button, in the bar that stays at the top', async () => {
+  test('has one Save button, above the headline and not among the sources', async () => {
     open('/story/a', { '/api/stories/a': story('a') });
     const save = await screen.findByRole('button', { name: 'Save' });
-    expect(save.closest('.backbar')).toBeTruthy();
+    expect(save.closest('.headline')).toBeTruthy();
+    expect(within(screen.getByRole('complementary', { name: 'Sources' })).queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   test('can be saved and unsaved', async () => {
