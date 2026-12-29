@@ -13,9 +13,9 @@ export const rememberOpened = (id: string) => {
   try { sessionStorage.setItem(key, id); } catch { /* a convenience only */ }
 };
 
-export function Tile({ tile, size = 'small', isLast = false }: { tile: TileData; size?: 'lead' | 'side' | 'small'; isLast?: boolean }) {
+export function Tile({ tile, size = 'small', isLast = false, marksRead = true }: { tile: TileData; size?: 'lead' | 'side' | 'small'; isLast?: boolean; marksRead?: boolean }) {
   const opened = useOpened();
-  const isRead = tile.isRead || opened.ids.has(tile.storyId);
+  const isRead = marksRead && (tile.isRead || opened.ids.has(tile.storyId));
   const element = useRef<HTMLElement>(null);
   useEffect(() => {
     if (isLast) element.current?.scrollIntoView?.({ block: 'center' });

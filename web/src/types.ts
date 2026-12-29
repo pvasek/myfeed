@@ -5,6 +5,8 @@ export type TileData = {
 export type LeftOutItem = { itemId: string; title: string; link: string | null; outlet: string; reason: string; category: string; isKept: boolean; isRead: boolean };
 export type DayInMenu = { date: string; stories: number };
 export type FrontData = { tiles: TileData[]; leftOut: LeftOutItem[]; newest: string | null; canUndo: boolean; saved: number; days: DayInMenu[] };
+/** What was read already when the page was loaded is only among the read items. What is read after that stays until the next time. */
+export const unread = (front: FrontData) => front.tiles.filter((t) => !t.isRead);
 export type DayData = {
   date: string; tiles: TileData[];
   items: { id: string; title: string; link: string | null; outlet: string; published: string; storyId: string | null; isRead: boolean }[];
@@ -23,7 +25,8 @@ export type ExplainerData = {
   diagram: { title: string; inOrder: boolean; boxes: { name: string; text: string }[]; caption: string } | null;
   numbers: { value: string; label: string }[]; forYou: string; uncertain: string;
 };
-export type SavedData = { stories: { id: string; title: string; subtitle: string; topic: string; image: string | null; updated: string; isRead: boolean; posts: number; outlets: string[] }[] };
+/** The saved or the read stories. */
+export type ListData = { stories: { id: string; title: string; subtitle: string; topic: string; image: string | null; updated: string; isRead: boolean; posts: number; outlets: string[] }[] };
 export type Spending = { total: number; limit: number; limitReached: boolean; steps: { step: string; calls: number; cost: number }[] };
 /** Who is reading. Nobody signs in on the laptop. */
 export type Me = { isSetUp: boolean; email: string; isAdministrator: boolean; isSignedIn: boolean };

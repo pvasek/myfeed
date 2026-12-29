@@ -13,7 +13,8 @@ public sealed record FrontPage(
 /// <param name="IsRead">The reader has opened the story as it is here.</param>
 public sealed record TileView(Tile Tile, bool IsUpdated, bool IsRead);
 
-public sealed record SavedView(Story Story, bool IsRead);
+/// <summary>A story in the list of the saved or of the read ones.</summary>
+public sealed record ListedStory(Story Story, bool IsRead);
 
 public sealed record LeftOutView(LeftOutItem Item, bool IsKept, bool IsRead);
 
@@ -37,6 +38,7 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
     private static readonly TimeSpan ShownAtMost = TimeSpan.FromDays(14);
     private static readonly TimeSpan ShownAtFirst = TimeSpan.FromDays(7);
     private static readonly TimeSpan RemembersReadFor = TimeSpan.FromDays(90);
+    private const int ReadListedAtMost = 200;
     private const int DaysInMenu = 7;
     private const int PlacesPerMention = 3;
 
@@ -167,13 +169,23 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
         await RecordAsync("unsave", id, ct);
     }
 
-    public async Task<IReadOnlyList<SavedView>> SavedAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ListedStory>> SavedAsync(CancellationToken ct = default)
     {
-        var stories = new List<SavedView>();
+        var stories = new List<ListedStory>();
         var state = await StateAsync(ct);
         foreach (var (id, _) in state.Saved.OrderByDescending(s => s.Value))
-            if ((await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value is { } story) stories.Add(new SavedView(story, state.HasRead(id, story.Updated)));
+            if ((await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value is { } story) stories.Add(new ListedStory(story, state.HasRead(id, story.Updated)));
         return stories;
+    }
+
+    /// <summary>What was read, the last one first. A story that has gained something since is unread again, so it is not among them.</summary>
+    public async Task<IReadOnlyList<ListedStory>> ReadStoriesAsync(CancellationToken ct = default)
+    {
+        var state = await StateAsync(ct);
+        var forgotten = clock.GetUtcNow() - RemembersReadFor;
+        var ids = state.Read.Where(r => r.Value.At > forgotten).OrderByDescending(r => r.Value.At).Take(ReadListedAtMost).Select(r => r.Key);
+        var stories = await Task.WhenAll(ids.Select(async id => (await store.ReadAsync<Story>(Documents.Story(id), ct))?.Value));
+        return [.. stories.OfType<Story>().Where(s => state.HasRead(s.Id, s.Updated)).Select(s => new ListedStory(s, true))];
     }
 
     /// <summary>The item should not have been left out. It goes into the next edition.</summary>

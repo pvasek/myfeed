@@ -23,7 +23,9 @@ export function useApi<T>(url: string) {
     [url],
   );
   useEffect(() => { void reload(); }, [reload]);
-  return { ...(state.url === url ? state : { url, data: undefined, error: undefined, missing: undefined }), reload };
+  /** Changes what is shown without asking the server again. */
+  const adjust = useCallback((change: (data: T) => T) => setState((s) => (s.data === undefined ? s : { ...s, data: change(s.data) })), []);
+  return { ...(state.url === url ? state : { url, data: undefined, error: undefined, missing: undefined }), reload, adjust };
 }
 
 /** Sends a change. Fails when the server refuses it. */
