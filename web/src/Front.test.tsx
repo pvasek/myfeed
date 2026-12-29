@@ -148,7 +148,17 @@ describe('read stories', () => {
     expect(within((await screen.findByRole('region', { name: 'More stories' })).closest('main')!).getByRole('link', { name: 'read items' }).getAttribute('href')).toBe('/read');
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.getByRole('region', { name: 'Left out' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Mark read' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark read' })).toBeNull();
+  });
+
+  test('Mark read is offered only while something is unread', async () => {
+    open('/', { '/api/front': front([tile('a'), tile('b')]) });
+    for (const name of ['Story a', 'Story b']) {
+      expect(screen.queryByRole('button', { name: 'Mark read' }) ?? await screen.findByRole('button', { name: 'Mark read' })).toBeTruthy();
+      await userEvent.click(within(await tileOf(name)).getByRole('link', { name: /Example/ }));
+      await waitFor(async () => expect(await isRead(name)).toBe(true));
+    }
+    expect(screen.queryByRole('button', { name: 'Mark read' })).toBeNull();
   });
 
   test('a story is read as soon as its page was open', async () => {
@@ -174,7 +184,7 @@ describe('read stories', () => {
   });
 
   test('after the page is loaded again the server decides, so a story that grew is unread', async () => {
-    const { server } = open('/', { '/api/front': front([tile('b')]) });
+    const { server } = open('/', { '/api/front': front([tile('a'), tile('b')]) });
     await userEvent.click(within(await tileOf('Story b')).getByRole('link', { name: /Example/ }));
     expect(await isRead('Story b')).toBe(true);
     server.answers['/api/front'] = front([tile('b', { isUpdated: true })]);

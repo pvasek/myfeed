@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 import { explainer, front, open, story, tile } from './testing';
@@ -363,6 +363,28 @@ describe('read items', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Today' }));
     expect(await screen.findByRole('link', { name: 'Story b' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Story a' })).toBeNull();
+  });
+
+  test('more of them are loaded when the end comes into view, once each', async () => {
+    let reach = () => {};
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(seen: (e: object[]) => void) { reach = () => seen([{ isIntersecting: true }]); }
+      observe() {} disconnect() {}
+    });
+    const { server } = open('/read', { '/api/read-stories': { stories: [read('a')], next: 'T+1' }, '/api/front': front([]) });
+    await screen.findByRole('button', { name: 'Show more' });
+    expect(screen.getAllByRole('article').length).toBe(1);
+
+    server.answers['/api/read-stories?before=T%2B1'] = new Response('', { status: 500 });
+    act(() => { reach(); reach(); });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    server.answers['/api/read-stories?before=T%2B1'] = { stories: [read('a'), read('b')], next: null };
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await screen.findByRole('link', { name: 'Story b' });
+    expect(screen.getAllByRole('article').map((t) => within(t).getByRole('heading').textContent)).toEqual(['Story a', 'Story b']);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('explain themselves when there are none', async () => {

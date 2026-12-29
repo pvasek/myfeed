@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { send, useApi, useChange } from './api';
 import { LeftOut } from './LeftOut';
 import { Loading } from './Loading';
+import { useOpened } from './opened';
 import { Link } from './router';
 import { lastOpened, Tile } from './Tile';
 import { unread } from './types';
@@ -21,7 +22,9 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
   const markRead = () => change(async () => { await send('POST', '/api/read', { newest }); await reload(); });
   const undo = () => change(async () => { await send('POST', '/api/read/undo'); await reload(); });
 
-  const [lead, ...rest] = front ? unread(front) : [];
+  const opened = useOpened();
+  const tiles = front ? unread(front) : [];
+  const [lead, ...rest] = tiles;
   const side = rest.slice(0, 2);
   const under = rest.slice(2, 4);
   return (
@@ -56,10 +59,12 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
             {rest.slice(4).map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}
             <LeftOut items={front.leftOut} />
           </section>
-          <div className="done">
-            <span>That’s everything since your last visit. Mark it read, and the next one starts from here.</span>
-            <button type="button" className="btn primary" onClick={markRead}>Mark read</button>
-          </div>
+          {tiles.some((t) => !opened.ids.has(t.storyId)) && (
+            <div className="done">
+              <span>That’s everything since your last visit. Mark it read, and the next one starts from here.</span>
+              <button type="button" className="btn primary" onClick={markRead}>Mark read</button>
+            </div>
+          )}
         </>
       )}
       <footer className="meta">

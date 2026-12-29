@@ -76,7 +76,11 @@ public static class ReadingApi
 
         app.MapGet("/api/saved", async (ReadingDesk desk, CancellationToken ct) =>
             new { Stories = (await desk.SavedAsync(ct)).Select(ViewOf) });
-        app.MapGet("/api/read-stories", async (ReadingDesk desk, CancellationToken ct) => new { Stories = (await desk.ReadStoriesAsync(ct)).Select(ViewOf) });
+        app.MapGet("/api/read-stories", async (DateTimeOffset? before, ReadingDesk desk, CancellationToken ct) =>
+        {
+            var page = await desk.ReadStoriesAsync(before, ct);
+            return new { Stories = page.Stories.Select(ViewOf), page.Next };
+        });
         app.MapPut("/api/saved/{id}", async (string id, ReadingDesk desk, CancellationToken ct) => await desk.SaveAsync(id, ct) ? Results.NoContent() : Results.NotFound());
         app.MapDelete("/api/saved/{id}", async (string id, ReadingDesk desk, CancellationToken ct) =>
         {
