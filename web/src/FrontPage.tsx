@@ -5,8 +5,12 @@ import { Loading } from './Loading';
 import { useOpened } from './opened';
 import { Link } from './router';
 import { lastOpened, Tile } from './Tile';
+import { day, time } from './text';
 import { unread } from './types';
 import type { FrontData, Keys, Spending } from './types';
+
+/** When this version of the app was built; nothing while developing. */
+const released = () => import.meta.env.VITE_RELEASED as string | undefined;
 
 export function FrontPage({ front, error: loadError, reload }: { front?: FrontData; error?: string; reload: () => Promise<void> }) {
   const spending = useApi<Spending>('/api/spending');
@@ -70,6 +74,7 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
       <footer className="meta">
         <Link href="/items">Everything collected</Link>
         <a href="/.auth/logout">Sign out</a>
+        {released() && <span>Released {day(released()!)}, {time(released()!)}</span>}
       </footer>
     </main>
   );

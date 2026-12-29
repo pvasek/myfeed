@@ -73,7 +73,7 @@ ul, ol { list-style: none; }
 /* Front page */
 .front { max-width: 1280px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 48px) 64px; display: flex; flex-direction: column; gap: 48px; }
 .front > h1 { font: 800 clamp(30px, 3.6vw, 44px)/1.05 var(--f-display); letter-spacing: -0.03em; }
-.front > footer { display: flex; gap: 24px; }
+.front > footer { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .topstories { display: grid; gap: 40px 48px; grid-template-columns: minmax(0, 1fr); }
 .sides { min-width: 0; display: flex; flex-direction: column; gap: 40px; }
 .under { min-width: 0; display: grid; gap: 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; }

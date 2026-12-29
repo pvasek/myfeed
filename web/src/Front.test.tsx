@@ -297,3 +297,19 @@ describe('header', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 });
+
+describe('the line at the end', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test('says when this version was released', async () => {
+    vi.stubEnv('VITE_RELEASED', new Date(2026, 11, 29, 14, 50).toISOString());
+    open('/', { '/api/front': front([tile('a')]) });
+    expect(await screen.findByText('Released 29 Dec 2026, 14:50')).toBeTruthy();
+  });
+
+  test('says nothing about it while developing', async () => {
+    open('/', { '/api/front': front([tile('a')]) });
+    await screen.findByText('Everything collected');
+    expect(screen.queryByText(/^Released/)).toBeNull();
+  });
+});
