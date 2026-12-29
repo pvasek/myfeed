@@ -1,4 +1,5 @@
 import { useApi } from './api';
+import { Loading } from './Loading';
 import { Original, useOpened } from './opened';
 import { dayName, dollars, moment, plural, time } from './text';
 import { stepNames } from './Tuning';
@@ -31,6 +32,7 @@ export function ItemsPage() {
       )}
       <div>
         {error && <p role="alert" className="notice warn">This page could not be loaded. {error}</p>}
+        {!items.data && !error && <Loading />}
         {spending.data?.limitReached && (
           <p className="notice warn">This month’s spending limit for Claude has been reached. New items are shown unscreened.</p>
         )}

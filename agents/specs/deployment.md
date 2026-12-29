@@ -37,7 +37,7 @@ A change of `main.bicep` is not deployed by the workflow. Apply it by hand, with
 If the image becomes private, create a GitHub token (classic, `read:packages`) and apply the template with `registryUser` and `registryToken`. When the token expires, a new copy of the app and the collector cannot start until it is replaced.
 
 ## Facts
-- The web app always runs exactly one replica (`minReplicas: 1`), so that it opens fast. It is billed all month, mostly at the idle rate. The collector job runs every two hours (UTC) with a 90-minute limit and no retry.
+- The web app always runs exactly one replica (`minReplicas: 1`), so that it opens fast. It is billed all month, mostly at the idle rate. Before it takes requests, it puts the administrator's front page together once (at most 20 seconds), so that the slow first sign-in to the storage doesn't fall on a reader; after a deployment the old version answers until then. The collector job runs every two hours (UTC) with a 90-minute limit and no retry.
 - Storage has versioning, a 14-day rule for old versions, no shared keys and no hierarchical namespace.
 - Nobody's Claude key or X token is part of the deployment. People enter them in the app, which keeps them in Key Vault with the managed identity ([Settings](settings.md)). The registry token and Google secret are platform secrets.
 - A budget warns by email at $5 and $10.

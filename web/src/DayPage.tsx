@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApi } from './api';
+import { Loading } from './Loading';
 import { Original, useOpened } from './opened';
 import { Link } from './router';
 import { dayName, isDay, time } from './text';
@@ -23,6 +24,7 @@ function Day({ date }: { date: string }) {
     <main className="front">
       <h1>{dayName(date)}</h1>
       {error && <p role="alert" className="notice warn">This page could not be loaded. {error}</p>}
+      {!day && !error && <Loading />}
       {day && day.tiles.length === 0 && day.items.length === 0 && <p className="notice">Nothing was collected on this day.</p>}
       {day && day.tiles.length > 0 && <section aria-label="Stories" className="grid">{day.tiles.map((t) => <Tile key={t.storyId} tile={t} isLast={last === t.storyId} />)}</section>}
       {day && day.items.length > 0 && (

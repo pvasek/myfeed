@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { send, useApi, useChange } from './api';
 import { LeftOut } from './LeftOut';
+import { Loading } from './Loading';
 import { Link } from './router';
 import { lastOpened, Tile } from './Tile';
 import { unread } from './types';
@@ -26,6 +27,7 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
   return (
     <main className="front">
       {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
+      {!front && !loadError && <Loading>Loading your feed…</Loading>}
       {error && <p role="alert" className="notice warn">{error}</p>}
       {keys && !keys.claude && (
         <p className="notice warn">Claude doesn’t sort or summarize anything yet, because it needs your own key. Add it in <Link href="/settings"><u>Settings</u></Link>.</p>

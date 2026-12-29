@@ -19,6 +19,7 @@ Pages are put together from edition files and the reader's state. Reading a page
 - **Day** (`/day/<date>`): the day's stories and everything collected, with a link to the story an item became part of. The menu lists seven days and a calendar.
 - **Read items** (`/read`): the stories that were read, the last one first, at most 200 and for 90 days. A story that has gained something since is back on the front page instead. When every story on the front page was read, it says so and still shows Left out and Mark read.
 - **Saved** (`/saved`): newest first, kept for good. **Everything collected** (`/items`): the plain list.
+- While a page waits for the server, it shows a spinner and says that it is loading.
 - Unknown pages, stories and days, empty pages, failed loads and failed changes explain themselves.
 
 ## Full summary

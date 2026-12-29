@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ask, send, useApi, useChange } from './api';
+import { Loading } from './Loading';
 import { Link } from './router';
 import { dollars, plural } from './text';
 import { DailyEdition, LearnedList, Length, Models, NumberBox, Topics, type TuningData } from './Tuning';
@@ -16,6 +17,7 @@ export function SettingsPage({ onBuilt }: { onBuilt: () => void }) {
     <main className="front sourcespage">
       <h1>Settings</h1>
       {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
+      {(!keys.data || !t) && !loadError && <Loading />}
       {error && <p role="alert" className="notice warn">{error}</p>}
       {keys.data && (
         <>
