@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { ask, send, useApi, useChange } from './api';
+import { Loading } from './Loading';
 import { Link } from './router';
 import { day, plural } from './text';
 import { Renaming } from './Tuning';
@@ -41,6 +42,7 @@ export function SourcesPage() {
     <main className="front sourcespage">
       <h1>Sources</h1>
       {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
+      {!data && !loadError && <Loading />}
       {error && <p role="alert" className="notice warn">{error}</p>}
       {data && (
         <>

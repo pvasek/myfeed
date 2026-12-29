@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { send, useApi, useChange } from './api';
+import { Loading } from './Loading';
 import { BuildNow } from './BuildNow';
 import { Link } from './router';
 import { ClaudeKey, XKey, XLimits } from './SettingsPage';
@@ -103,6 +104,7 @@ export function WelcomePage({ path, finish, onBuilt }: { path: string; finish: (
       <h1>{title}</h1>
       {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
       {error && <p role="alert" className="notice warn">{error}</p>}
+      {!shown && !loadError && <Loading />}
       {shown?.content}
       {(shown || loadError) && (
         <div className="stepbuttons">

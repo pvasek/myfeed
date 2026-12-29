@@ -145,7 +145,7 @@ describe('read stories', () => {
   test('when all are read, the page says where they are and still offers the rest', async () => {
     const leftOut = [{ itemId: 'x', title: 'Buy now', link: null, outlet: 'Shop', reason: 'Sells something', category: 'marketing', isKept: false, isRead: false }];
     open('/', { '/api/front': front([tile('a', { isRead: true })], { leftOut }) });
-    expect((await within(await screen.findByRole('main')).findByRole('link', { name: 'read items' })).getAttribute('href')).toBe('/read');
+    expect(within((await screen.findByRole('region', { name: 'More stories' })).closest('main')!).getByRole('link', { name: 'read items' }).getAttribute('href')).toBe('/read');
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.getByRole('region', { name: 'Left out' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Mark read' })).toBeTruthy();

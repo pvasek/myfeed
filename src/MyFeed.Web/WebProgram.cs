@@ -26,6 +26,7 @@ public sealed class WebProgram
         builder.Services.AddSingleton<IReadOnlyList<string>>(Resolver.KnownInstances);
         builder.Services.AddSingleton<EditionBuilds>();
         builder.Services.AddOwnFeed();
+        builder.Services.AddHostedService<WarmUp>();
         if (LocalSignIn.IsOn(builder.Configuration)) builder.Services.AddLocalSignIn();
 
         var app = builder.Build();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApi } from './api';
+import { Loading } from './Loading';
 import { lastOpened, Tile } from './Tile';
 import type { ListData } from './types';
 
@@ -18,6 +19,7 @@ function StoryList({ url, title, label, empty, marksRead }: { url: string; title
     <main className="front">
       <h1>{title}</h1>
       {error && <p role="alert" className="notice warn">This page could not be loaded. {error}</p>}
+      {!data && !error && <Loading />}
       {data?.stories.length === 0 && <p className="notice">{empty}</p>}
       <section aria-label={label} className="grid">
         {data?.stories.map((s) => (

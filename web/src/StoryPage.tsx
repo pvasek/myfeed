@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { send, useApi, useChange } from './api';
 import { Summary } from './Explainer';
+import { Loading } from './Loading';
 import { Original, useOpened } from './opened';
 import { cameFrom, Link } from './router';
 import { dayName, dayOf, plural, shortDay } from './text';
@@ -31,7 +32,7 @@ export function StoryPage({ id, onSaved }: { id: string; onSaved: (by: 1 | -1) =
   if (!story) return (
     <main className="story">
       <Back />
-      <div role="status" className="notice busy"><span className="spinner" aria-hidden="true" /><b>Opening the story…</b></div>
+      <Loading>Opening the story…</Loading>
     </main>
   );
 

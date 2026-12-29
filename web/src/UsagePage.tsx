@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApi } from './api';
+import { Loading } from './Loading';
 import { Link } from './router';
 import { dayName, dollars, monthName, shortDay } from './text';
 
@@ -29,6 +30,7 @@ export function UsagePage({ month }: { month?: string }) {
       <h1>Usage</h1>
       {missing ? <p className="notice">There is no such month. <Link href="/usage"><u>Show this month</u></Link></p>
         : error && <p role="alert" className="notice warn">This page could not be loaded. {error}</p>}
+      {!data && !error && <Loading />}
       {data && <Month key={data.month} data={data} />}
     </main>
   );

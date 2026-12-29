@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { ask, send, useApi, useChange } from './api';
+import { Loading } from './Loading';
 import { day } from './text';
 import type { Me } from './types';
 
 type AccessData = { administrator: string; people: { email: string; since: string }[] };
 
-export function AccessPage({ me }: { me?: Me }) {
+export function AccessPage({ me, error }: { me?: Me; error?: string }) {
   return (
     <main className="front sourcespage">
       <h1>Who has access</h1>
+      {!me && (error ? <p role="alert" className="notice warn">This page could not be loaded. {error}</p> : <Loading />)}
       {me && (me.isAdministrator ? <People /> : <p className="notice">Only the administrator can see and change this.</p>)}
     </main>
   );
@@ -34,6 +36,7 @@ function People() {
   return (
     <>
       {loadError && <p role="alert" className="notice warn">This page could not be loaded. {loadError}</p>}
+      {!data && !loadError && <Loading />}
       {data && (
         <section aria-label="Access" className="panel">
           <form onSubmit={approve} noValidate className="addform">
