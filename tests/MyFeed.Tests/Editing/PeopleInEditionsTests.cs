@@ -111,7 +111,7 @@ public sealed class PeopleInEditionsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_repeat_beside_real_news_is_placed_quietly_and_a_new_post_about_it_still_counts()
+    public async Task A_repeat_is_placed_quietly_and_a_post_that_only_links_to_a_story_is_left_out()
     {
         await Edition(Article("t1", "a", "https://x.example/talk") with { Title = "The very same article" }, Article("u1", "a", "https://x.example/other", 5) with { Title = "Another good article" });
         var first = (await Latest()).Tiles.ToDictionary(t => t.Items.Single(), t => t.StoryId);
@@ -126,8 +126,9 @@ public sealed class PeopleInEditionsTests : IDisposable
         await new VerdictLog(_world.Store).AppendAsync([.. later.Select(i => new Verdict(i.Id, true, "", [], ItemKind.Article, false))], DateOnly.FromDateTime(_world.Now.UtcDateTime));
         await Build();
 
-        Assert.Equal([first["u1"]], (await Latest()).Tiles.Select(t => t.StoryId));
-        Assert.Equal(["u1", "p"], (await _world.Store.ReadAsync<Story>(Documents.Story(first["u1"])))!.Value.Sources.Select(s => s.ItemId));
+        Assert.Empty((await Latest()).Tiles);
+        Assert.Equal([("p", "repeat"), ("u2", "repeat")], (await Latest()).LeftOut.Select(i => (i.ItemId, i.Category)).Order());
+        Assert.Equal(["u1"], (await _world.Store.ReadAsync<Story>(Documents.Story(first["u1"])))!.Value.Sources.Select(s => s.ItemId));
         Assert.Equal(first["t1"], (await _world.Store.ReadAsync<PlacedItems>(Documents.Placed))!.Value.Items["t2"].StoryId);
     }
 

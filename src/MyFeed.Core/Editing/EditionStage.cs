@@ -12,8 +12,12 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
 {
     private static readonly TimeSpan Running = TimeSpan.FromHours(72);
     private static readonly TimeSpan Remember = TimeSpan.FromDays(60);
+    private static readonly TimeSpan HeldAtMost = TimeSpan.FromDays(7);
     private const int DaysBack = 14;
     private const int ShownAtMost = 150;
+
+    /// <summary>This part of a page, a fifth, is open to new stories however much is unread.</summary>
+    private const int AlwaysRoomFor = 5;
 
     public Task RunAsync(CancellationToken ct = default) => RunAsync(isAskedFor: false, ct);
 
@@ -70,7 +74,7 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         var waiting = (await new ItemLog(store).ReadAsync(today.AddDays(-DaysBack), today, ct))
             .Where(i => verdicts.ContainsKey(i.Id) && IsWaiting(i.Id)).ToList();
         // What the reader kept comes back even though it was left out before.
-        bool IsWaiting(string id) => !placed.Items.TryGetValue(id, out var place) || (place.StoryId is null && wanted.ContainsKey(id));
+        bool IsWaiting(string id) => !placed.Items.TryGetValue(id, out var place) || (place.StoryId is null && (wanted.ContainsKey(id) || (place.Held && place.At > now - HeldAtMost)));
         bool IsKept(string id) => verdicts[id].Keep || wanted.ContainsKey(id);
         var weights = await Weights.LoadAsync(store, channels, ct);
         bool IsMuted(Item i) => !wanted.ContainsKey(i.Id) && weights.Of(i.ChannelId, verdicts[i.Id]) == Weight.Mute;
@@ -105,17 +109,20 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
             return isFinished;
         }
 
-        var groups = await GroupAsync(candidates, await RunningAsync(now, ct), ct);
+        var groups = await GroupAsync(candidates, await RunningAsync(now, ct), preferences.HowMuch, ct);
         bool IsExempt(Item i) => verdicts[i.Id].NeedsAction || wanted.ContainsKey(i.Id);
         var over = new List<LeftOutItem>();
+        var held = new List<LeftOutItem>();
+        groups = WorthReading(groups, channels, wanted.ContainsKey, over);
         groups = LimitPeople(groups, preferences.PerPerson, await TodayByPersonAsync(placed, channels, now, ct), channels, IsExempt, over);
-        groups = LimitTiles(groups, preferences.Ceiling, channels, IsExempt, over);
+        groups = LimitTiles(groups, preferences.Ceiling, await new ReadingDesk(store, clock, local).UnreadAsync(ct), channels, IsExempt, over, held);
         var stories = new List<Story>();
         foreach (var group in groups) stories.Add(await StoryOfAsync(group, channels, now, ct));
 
         var edition = new Edition(slot, now, [.. groups.Zip(stories, TileOf)],
             [.. waiting.Where(i => !IsKept(i.Id)).Select(i => LeftOut(i, verdicts[i.Id].Reason, verdicts[i.Id].Category)),
-             .. waiting.Where(i => IsKept(i.Id) && IsMuted(i)).Select(i => LeftOut(i, "Muted", "muted")), .. over]);
+             .. waiting.Where(i => IsKept(i.Id) && IsMuted(i)).Select(i => LeftOut(i, "Muted", "muted")), .. over,
+             .. held.Where(i => !placed.Items.ContainsKey(i.ItemId))]); // said once, however long it waits
         LeftOutItem LeftOut(Item i, string reason, string category) => new(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), reason, category);
 
         var places = placed.Items.Where(p => p.Value.At > now - Remember).ToDictionary();
@@ -123,12 +130,14 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         foreach (var (group, story) in groups.Zip(stories))
             foreach (var item in group.Candidates.SelectMany(c => c.Joined.All)) places[item.Id] = new PlacedItems.Place(story.Id, now);
         foreach (var item in edition.LeftOut) places[item.ItemId] = new PlacedItems.Place(null, now);
+        foreach (var item in held) places[item.ItemId] = new PlacedItems.Place(null, placed.Items.GetValueOrDefault(item.ItemId)?.At ?? now) { Held = true };
 
         // Kept whole before anything else is written, so that a crash never leads to asking again.
         var draft = new EditionDraft(name, edition, stories, new PlacedItems(places), index, false);
         await store.UpdateAsync<EditionDraft>(Documents.Draft, _ => draft, ct);
         await ApplyAsync(draft, ct);
-        return true;
+        // Without stories it is stored all the same: it says what was left out, and the day isn't paid for again.
+        return isFinished || stories.Count > 0;
     }
 
     /// <summary>How many items of each person the reader has been given today.</summary>
@@ -170,30 +179,71 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
         return result;
     }
 
-    /// <summary>Keeps the highest-ranked new stories. What needs action, was kept by hand or continues a story always stays.</summary>
-    private static IReadOnlyList<Group> LimitTiles(
-        IReadOnlyList<Group> groups, int ceiling, ChannelDirectory channels, Func<Item, bool> isExempt, List<LeftOutItem> over)
+    /// <summary>Drops what isn't worth the reader's time: updates that add nothing, and stories of little interest. A day can end up with none.</summary>
+    private static IReadOnlyList<Group> WorthReading(IReadOnlyList<Group> groups, ChannelDirectory channels, Func<string, bool> isWanted, List<LeftOutItem> over)
     {
-        bool Stays(Group g) => g.Existing is not null || g.Candidates.SelectMany(c => c.Joined.All).Any(isExempt);
-        var room = ceiling - groups.Count(Stays);
         var result = new List<Group>();
         foreach (var group in groups)
         {
-            if (Stays(group) || room-- > 0) result.Add(group);
-            else
-                over.AddRange(group.Candidates.SelectMany(c => c.Joined.All).Select(i =>
-                    new LeftOutItem(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), "Beyond the length you chose for the page", "limit")));
+            // What the story already warns of is no reason to bring it back.
+            var isExempt = (group.Candidates.Any(c => c.NeedsAction) && group.Existing?.NeedsAction != true)
+                || group.Candidates.SelectMany(c => c.Joined.All).Any(i => isWanted(i.Id));
+            if (!isExempt && group is { Existing: not null, AddsNews: false })
+                over.AddRange(ItemsOf(group, channels, $"Adds nothing new to “{group.Existing.Title}”", "repeat"));
+            else if (!isExempt && group is { Existing: null, Interest: Interest.Low })
+                over.AddRange(ItemsOf(group, channels, group.Reason == "" ? "Not interesting enough" : group.Reason, "interest"));
+            else result.Add(group);
+        }
+        return result;
+    }
+
+    private static IEnumerable<LeftOutItem> ItemsOf(Group group, ChannelDirectory channels, string reason, string category) =>
+        group.Candidates.SelectMany(c => c.Joined.All).Select(i => new LeftOutItem(i.Id, i.Title, i.Link, channels.NameOf(i.ChannelId), reason, category));
+
+    /// <summary>
+    /// Keeps the highest-ranked new stories. What needs action, was kept by hand or continues a story always stays.
+    /// The more is unread, the fewer are added, and once a whole page is unread only the most interesting. What would have
+    /// fitted otherwise is held, and tried again in the next editions.
+    /// </summary>
+    private static IReadOnlyList<Group> LimitTiles(
+        IReadOnlyList<Group> groups, int ceiling, IReadOnlySet<string> unread, ChannelDirectory channels, Func<Item, bool> isExempt, List<LeftOutItem> over, List<LeftOutItem> held)
+    {
+        bool Stays(Group g) => g.Existing is not null || g.Candidates.SelectMany(c => c.Joined.All).Any(isExempt);
+        var full = ceiling - groups.Count(Stays);
+        // An unread story that is continued is on the page once.
+        var behind = unread.Except(groups.Select(g => g.Existing?.Id)).Count();
+        var room = Math.Min(full, Math.Max(ceiling / AlwaysRoomFor, full - behind));
+        var result = new List<Group>();
+        foreach (var group in groups)
+        {
+            if (Stays(group))
+            {
+                result.Add(group);
+                continue;
+            }
+            var fitsOtherwise = full-- > 0;
+            if (room > 0 && (behind < ceiling || group.Interest == Interest.High))
+            {
+                room--;
+                result.Add(group);
+            }
+            else if (fitsOtherwise) held.AddRange(ItemsOf(group, channels, "Waits for up to a week, until you have read more", "held"));
+            else over.AddRange(ItemsOf(group, channels, "Beyond the length you chose for the page", "limit"));
         }
         return result;
     }
 
     /// <summary>Every candidate ends up in exactly one group, whatever Claude answers.</summary>
-    private async Task<IReadOnlyList<Group>> GroupAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<Story> running, CancellationToken ct)
+    private async Task<IReadOnlyList<Group>> GroupAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<Story> running, HowMuch much, CancellationToken ct)
     {
         var byRule = candidates
             .OrderByDescending(c => c.Coverage + c.Digests)
             .ThenByDescending(c => c.IsBoosted).ThenByDescending(c => c.Joined.Lead.Published).ToList();
-        var groups = await AskAsync([.. byRule.Take(ShownAtMost)], running, ct);
+        // Also older stories, when an entry certainly belongs to them, so that Claude can say whether it adds anything.
+        running = [.. running.Concat(byRule.Select(c => c.BelongsTo).OfType<Story>()).DistinctBy(s => s.Id)];
+        var groups = await AskAsync([.. byRule.Take(ShownAtMost)], running, much, ct);
+        // Without an answer nobody has judged them, so the order by rule decides alone.
+        var unjudged = groups.Count == 0 ? Interest.High : Interest.Medium;
 
         // What certainly belongs to a story goes there.
         groups = [.. groups
@@ -205,20 +255,21 @@ public sealed class EditionStage(IDocumentStore store, ClaudeSteps claude, TimeP
             var story = candidate.BelongsTo!;
             var same = groups.FindIndex(g => g.Existing?.Id == story.Id);
             if (same >= 0) groups[same] = groups[same] with { Candidates = [.. groups[same].Candidates, candidate] };
-            else groups.Add(new Group(story, [candidate], story.Title, story.Subtitle, story.Topic, story.Developing, story.Reason));
+            // It is about a page the story already has, and nobody said that it adds anything.
+            else groups.Add(new Group(story, [candidate], story.Title, story.Subtitle, story.Topic, story.Developing, story.Reason) { AddsNews = false });
         }
 
         groups.AddRange(missing.Where(c => c.BelongsTo is null).Select(c =>
-            new Group(null, [c], c.Joined.Lead.Title, PlainText.Shorten(c.Joined.Lead.Excerpt, 160), "", false, "")));
+            new Group(null, [c], c.Joined.Lead.Title, PlainText.Shorten(c.Joined.Lead.Excerpt, 160), "", false, "") { Interest = unjudged }));
         return [.. groups.OrderByDescending(g => g.Candidates.Any(c => c.NeedsAction))]; // keeps the order otherwise
     }
 
-    private async Task<List<Group>> AskAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<Story> running, CancellationToken ct)
+    private async Task<List<Group>> AskAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<Story> running, HowMuch much, CancellationToken ct)
     {
         var learned = (await new LearnedDesk(store).SentencesAsync(ct)).Select(s => s.Text).ToList();
         for (var attempt = 1; ; attempt++)
         {
-            try { return [.. await new Grouping(claude).AskAsync(candidates, running, learned, ct)]; }
+            try { return [.. await new Grouping(claude).AskAsync(candidates, running, learned, much, ct)]; }
             catch (ClaudeFailedException e) when (attempt == 1 && e is not ClaudeLimitException) { }
             catch (ClaudeFailedException) { return []; }
         }

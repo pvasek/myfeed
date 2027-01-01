@@ -35,7 +35,7 @@ public sealed partial class EditionTests : IDisposable
         _world.Clock.Advance(target - _world.Now);
     }
 
-    private sealed record Told(int? Story, string[] Items, string Title = "", bool Developing = false);
+    private sealed record Told(int? Story, string[] Items, string Title = "", bool Developing = false, string Interest = "medium", bool AddsNews = true);
 
     /// <summary>Claude groups items by the titles given, in this order. A story number means an existing story.</summary>
     private void Claude(params Told[] stories) => _world.Claude.On(Step.Edition, call => _world.Claude.Reply(Answer(call, stories)));
@@ -49,7 +49,7 @@ public sealed partial class EditionTests : IDisposable
             stories = stories.Select(s => new
             {
                 story = s.Story, items = s.Items.Select(t => numbers.GetValueOrDefault("Title " + t, 999)), title = s.Title == "" ? "Story of " + string.Join(",", s.Items) : s.Title,
-                subtitle = "Subtitle", topic = "AI", developing = s.Developing, reason = "Because",
+                subtitle = "Subtitle", topic = "AI", developing = s.Developing, reason = "Because", interest = s.Interest, addsNews = s.AddsNews,
             }),
         };
     }
@@ -295,7 +295,7 @@ public sealed partial class EditionTests : IDisposable
     }
 
     [Fact]
-    public async Task A_later_item_about_the_same_page_goes_to_its_story_whatever_Claude_says()
+    public async Task A_later_item_about_the_same_page_never_becomes_another_story_and_is_no_news_unless_Claude_says_so()
     {
         await Kept("a", link: "https://example.com/x"); Go(6);
         Claude(new Told(null, ["a"], "The story"));
@@ -306,10 +306,21 @@ public sealed partial class EditionTests : IDisposable
         Claude(new Told(null, ["c", "b"], "Something else"));
         await Build();
 
+        var edition = (await Editions())[1];
+        Assert.Equal("c", Shape(edition));
+        Assert.Equal(("b", "repeat"), (edition.LeftOut.Single().ItemId, edition.LeftOut.Single().Category));
+    }
+
+    [Fact]
+    public async Task A_later_item_about_the_same_page_continues_even_an_old_story_when_it_adds_something()
+    {
+        await Kept("a", link: "https://example.com/x"); Go(6);
+        Claude(new Told(null, ["a"], "The story")); await Build();
+        Go(6, days: 20); await Kept("b", link: "https://example.com/x");
+        Claude(new Told(1, ["b"], "The story goes on")); await Build();
+
         var editions = await Editions();
-        var story = editions[1].Tiles.Single(t => t.StoryId == editions[0].Tiles[0].StoryId);
-        Assert.Equal(["b"], story.Items);
-        Assert.Equal(["c"], editions[1].Tiles.Single(t => t != story).Items);
+        Assert.Equal((editions[0].Tiles[0].StoryId, true), (editions[1].Tiles.Single().StoryId, editions[1].Tiles.Single().Updated));
     }
 
     [Fact]

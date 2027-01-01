@@ -56,8 +56,29 @@ public sealed class ReadingDesk(IDocumentStore store, TimeProvider clock, LocalT
             day, editions.Where(e => local.DayOf(e.Slot) == day).SelectMany(e => e.Tiles).Select(t => t.StoryId).Distinct().Count()));
         var mentions = (await store.ReadAsync<StoryMentions>(Documents.Mentions, ct))?.Value ?? StoryMentions.Empty;
         return new FrontPage(Merge(window, mentions, state),
-            [.. window.SelectMany(e => e.LeftOut).Select(i => new LeftOutView(i, state.Kept.ContainsKey(i.ItemId), state.ReadItems.ContainsKey(i.ItemId)))],
+            [.. LeftOutOf(window).Select(i => new LeftOutView(i, state.Kept.ContainsKey(i.ItemId), state.ReadItems.ContainsKey(i.ItemId)))],
             editions.Count == 0 ? null : editions[0].Slot, state.Undo is not null, state.Saved.Count, [.. days]);
+    }
+
+    /// <summary>What was left out at first can have become part of a story, or been left out for another reason, since.</summary>
+    private static IEnumerable<LeftOutItem> LeftOutOf(IReadOnlyList<Edition> newestFirst)
+    {
+        var settled = new HashSet<string>();
+        foreach (var edition in newestFirst)
+        {
+            settled.UnionWith(edition.Tiles.SelectMany(t => t.Items));
+            foreach (var item in edition.LeftOut)
+                if (settled.Add(item.ItemId)) yield return item;
+        }
+    }
+
+    /// <summary>The stories that the front page would show now.</summary>
+    public async Task<IReadOnlySet<string>> UnreadAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var state = (await StateAsync(ct)).At(now);
+        var window = InWindow(await EditionsAsync(slot => slot > now - ShownAtMost, ct), state, now);
+        return Merge(window, StoryMentions.Empty, state).Where(t => !t.IsRead).Select(t => t.Tile.StoryId).ToHashSet();
     }
 
     /// <summary>The front page is on screen, showing editions up to the given one.</summary>

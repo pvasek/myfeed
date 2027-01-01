@@ -6,7 +6,7 @@ type Build = { state: 'None' | 'Running' | 'Built' | 'NothingNew' | 'Busy' | 'Fa
 const AskAgainAfter = 3000;
 
 const outcomes: Partial<Record<Build['state'], string>> = {
-  NothingNew: 'There is nothing new for an edition.',
+  NothingNew: 'There is nothing new that is worth an edition.',
   Busy: 'Your sources are being read already. Try again in a few minutes.',
   Failed: 'The edition could not be built. Try again.',
 };
@@ -21,7 +21,8 @@ export function BuildNow({ onBuilt }: { onBuilt: () => void }) {
   done.current = onBuilt;
 
   useEffect(() => {
-    if (state === 'Built' && wasRunning.current) done.current();
+    // Without an edition there can still be something new under Left out.
+    if ((state === 'Built' || state === 'NothingNew') && wasRunning.current) done.current();
     if (state) wasRunning.current = state === 'Running';
   }, [state]);
 

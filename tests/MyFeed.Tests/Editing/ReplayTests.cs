@@ -61,6 +61,15 @@ public sealed class ReplayTests : IDisposable
     }
 
     [Fact]
+    public async Task Unread_stories_of_the_days_before_hold_nothing_back()
+    {
+        await Scenario();
+        for (var i = 0; i < 30; i++) await Collected($"m{i}", 28, 3);
+        await Replay("yes");
+        Assert.Equal("S Title b", (await Target.ReadAsync<Edition>("editions/2026-11-29T0500.json"))!.Value.Tiles.Single().Title);
+    }
+
+    [Fact]
     public async Task They_come_out_at_the_time_that_is_set()
     {
         await Scenario();
