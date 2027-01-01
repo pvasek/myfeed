@@ -46,6 +46,9 @@ public sealed record PlacedItems(IReadOnlyDictionary<string, PlacedItems.Place> 
     {
         /// <summary>For an item that only repeats a source: the version of the story that already had it.</summary>
         public DateTimeOffset? Since { get; init; }
+
+        /// <summary>It waits since then, because the reader had too much to read. It can still come into an edition.</summary>
+        public bool Held { get; init; }
     }
 
     public static readonly PlacedItems Empty = new(new Dictionary<string, Place>());

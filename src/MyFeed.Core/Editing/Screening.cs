@@ -23,8 +23,9 @@ public sealed class Screening(IDocumentStore store, ClaudeSteps claude, TimeProv
         Keep posts with news, releases, ideas, techniques, analysis or experience a professional software
         engineer interested in the listed topics would want to know about.
         Leave out marketing, event and webinar announcements, hiring, routine patch notes without visible
-        changes, thin link lists, and posts outside the reader's interests.
-        When in doubt, keep.
+        changes, thin link lists, beginner introductions and generic advice without anything new, and posts outside
+        the reader's interests. There is no number of posts to reach: it is fine when nothing is kept.
+        When in doubt, keep: an editor sees all of them together later, and drops what is not worth a story.
 
         readerPreferences are observations about the reader. They help in doubtful cases; the topics count more.
 

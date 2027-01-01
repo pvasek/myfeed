@@ -6,7 +6,7 @@ import type { LeftOutItem } from './types';
 
 const names: Record<string, string> = {
   marketing: 'Marketing', event: 'Events', hiring: 'Hiring', minor: 'Minor updates', links: 'Link lists', 'off-topic': 'Off topic',
-  muted: 'Muted', limit: 'Over the limit', other: 'Other',
+  muted: 'Muted', limit: 'Over the limit', repeat: 'Nothing new in them', interest: 'Not interesting enough', held: 'Waiting until you have read more', other: 'Other',
 };
 
 export function LeftOut({ items }: { items: LeftOutItem[] }) {

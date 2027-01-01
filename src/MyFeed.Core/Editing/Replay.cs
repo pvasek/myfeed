@@ -1,5 +1,6 @@
 using MyFeed.Core.Asking;
 using MyFeed.Core.Collecting;
+using MyFeed.Core.Reading;
 using MyFeed.Core.Sources;
 using MyFeed.Core.Tuning;
 using MyFeed.Storage;
@@ -50,6 +51,8 @@ public sealed class Replay(IDocumentStore real, LocalTime local)
             await new Screening(target, claude, clock).RunAsync(ct);
             await new EditionStage(target, claude, clock, local).RunAsync(ct);
             await new SummaryStage(target, claude, clock).RunAsync(ct);
+            // Nobody reads these, and unread stories would hold back those of the next days.
+            await new ReadingDesk(target, clock, local).MarkReadAsync(moment, ct);
         }
     }
 

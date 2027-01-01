@@ -72,6 +72,12 @@ describe('since the last visit', () => {
     expect(await screen.findByText(/Nothing new since your last visit/)).toBeTruthy();
   });
 
+  test('a day without stories still says what was left out', async () => {
+    const leftOut = [{ itemId: 'x', title: 'Again', link: null, outlet: 'Blog', reason: 'Adds nothing new to “A”', category: 'repeat', isKept: false, isRead: false }];
+    open('/', { '/api/front': front([], { leftOut }) });
+    expect(within(await screen.findByRole('region', { name: 'Left out' })).getByText('Nothing new in them')).toBeTruthy();
+  });
+
   test('before the first edition the page explains itself', async () => {
     open('/', { '/api/front': front([], { newest: null }) });
     expect(await screen.findByText(/no edition yet/i)).toBeTruthy();

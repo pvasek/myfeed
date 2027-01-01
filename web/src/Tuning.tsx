@@ -90,7 +90,7 @@ export function Length({ howMuch, perPerson, change }: { howMuch: string; perPer
           </label>
         ))}
       </div>
-      <p className="hint">Less shows at most 12 stories, Normal 25 and More 50. What doesn’t fit is in Left out.</p>
+      <p className="hint">Less shows at most 12 stories, Normal 25 and More 50. These are limits and not goals: a quiet day has few stories or none. While many are unread, fewer are added, and the others wait for up to a week. What doesn’t fit is in Left out.</p>
       <NumberBox label="At most this many items of one person a day" value={perPerson} onDone={(value) => change(() => send('PUT', '/api/tuning/per-person', { value }))} />
     </section>
   );

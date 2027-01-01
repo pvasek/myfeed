@@ -44,10 +44,13 @@ export function FrontPage({ front, error: loadError, reload }: { front?: FrontDa
       )}
       {front && front.newest === null && <p className="notice">There is no edition yet. The first one is built after the next collection from your sources, or when you start it in <Link href="/settings"><u>Settings</u></Link>. <Link href="/welcome"><u>Go through the setup</u></Link></p>}
       {front && front.newest !== null && front.tiles.length === 0 && (
-        <div className="done">
-          <span>Nothing new since your last visit.</span>
-          {front.canUndo && <button type="button" className="btn" onClick={undo}>Undo</button>}
-        </div>
+        <>
+          <div className="done">
+            <span>Nothing new since your last visit.</span>
+            {front.canUndo && <button type="button" className="btn" onClick={undo}>Undo</button>}
+          </div>
+          {front.leftOut.length > 0 && <section aria-label="More stories" className="grid"><LeftOut items={front.leftOut} /></section>}
+        </>
       )}
       {front && front.tiles.length > 0 && (
         <>

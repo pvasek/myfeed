@@ -10,7 +10,7 @@
 The hour from which the day's edition is due (0 to 23, 6 unless changed). See [Editing](editing.md).
 
 ## Length
-- Less, Normal and More change what screening is told, and allow 12, 25 or 50 stories in an edition. What needs action, was kept by hand or continues a story always stays, and takes its place from the rest.
+- Less, Normal and More change what screening and the edition are told, and allow at most 12, 25 or 50 stories in an edition. While many are unread it is fewer ([Editing](editing.md)). What needs action, was kept by hand or adds news to a story always stays, and takes its place from the rest.
 - At most five items of one person a day (1 to 100), the highest-ranked. A channel of nobody has no such limit. A story others also carry loses only the item that is too many.
 - What doesn't fit is in Left out, with the reason.
 
